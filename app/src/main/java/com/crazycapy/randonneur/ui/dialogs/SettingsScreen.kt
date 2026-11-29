@@ -4,8 +4,10 @@
  */
 package com.crazycapy.randonneur.ui.dialogs
 
+import android.app.Activity
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,6 +41,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,10 +55,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.crazycapy.randonneur.ble.BleCyclingProvider
 import com.crazycapy.randonneur.ble.BleHrProvider
 import com.crazycapy.randonneur.ble.CyclingPhase
 import com.crazycapy.randonneur.ble.CyclingSensorState
+import com.crazycapy.randonneur.state.RideStore
 import com.crazycapy.randonneur.ble.HrPhase
 import com.crazycapy.randonneur.ble.HrSensorState
 import com.crazycapy.randonneur.cache.OfflineDetailStrategy
@@ -66,7 +71,6 @@ import com.crazycapy.randonneur.coros.CorosController
 import com.crazycapy.randonneur.coros.CorosRegion
 import com.crazycapy.randonneur.coros.CorosStatus
 import com.crazycapy.randonneur.radar.RadarClient
-import com.crazycapy.randonneur.state.RideStore
 import com.crazycapy.randonneur.state.RouteStore
 import com.crazycapy.randonneur.voice.SpeechMarkerGenerator
 import kotlin.math.roundToInt
@@ -94,6 +98,19 @@ internal fun SettingsScreen(
     buildType: String,
 ) {
     val context = LocalContext.current
+    val systemDark = isSystemInDarkTheme()
+    DisposableEffect(systemDark) {
+        val activity = context as? Activity
+        val controller = activity?.let {
+            WindowCompat.getInsetsController(it.window, it.window.decorView)
+        }
+        controller?.isAppearanceLightStatusBars = !systemDark
+        controller?.isAppearanceLightNavigationBars = !systemDark
+        onDispose {
+            controller?.isAppearanceLightStatusBars = !RideStore.darkMap
+            controller?.isAppearanceLightNavigationBars = !RideStore.darkMap
+        }
+    }
     val hrState = BleHrProvider.state
     val cyclingState = BleCyclingProvider.state
     val hrActions = rememberSensorActions(
