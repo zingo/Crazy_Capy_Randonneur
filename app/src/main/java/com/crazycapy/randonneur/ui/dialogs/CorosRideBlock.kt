@@ -52,7 +52,8 @@ internal fun CorosRideBlock(
     LaunchedEffect(sync?.completedAtMs) {
         enrichment = RideHistory.loadEnrichment(context, ride.id)
     }
-    val series = loadedSeries ?: remember(ride.id) { RideHistory.loadSeries(context, ride.id) }
+    val storedSeries = remember(ride.id) { RideHistory.loadSeries(context, ride.id) }
+    val series = loadedSeries ?: storedSeries
     val appHr = remember(series) { series.mapNotNull { it.hr } }
     val appCadence = remember(series) { series.mapNotNull { it.cadence } }
     val appPower = remember(series) { series.mapNotNull { it.powerWatts } }

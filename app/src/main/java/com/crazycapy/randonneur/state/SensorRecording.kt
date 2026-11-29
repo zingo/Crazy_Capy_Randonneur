@@ -41,9 +41,6 @@ object SensorRecording {
     fun fromIntervalSec(value: Int?): Mode =
         MODES.firstOrNull { it.seconds != null && it.seconds == value } ?: DEFAULT_MODE
 
-    fun sanitizeIntervalSec(value: Int?): Int =
-        value?.takeIf { it in FIXED_INTERVALS_SEC } ?: DEFAULT_INTERVAL_SEC
-
     fun effectiveIntervalSec(mode: Mode, gpsIntervalSec: Int): Int? = when (mode) {
         Mode.OFF -> null
         Mode.SAME_AS_GPS -> gpsIntervalSec.coerceAtLeast(1)
@@ -93,7 +90,7 @@ object SensorRecording {
         startElapsedMs: Long,
         private val skipUnchanged: Boolean = true,
     ) {
-        private var stepMs = sanitizeIntervalSec(intervalSec) * 1000L
+        private var stepMs = intervalSec.coerceAtLeast(1) * 1000L
         private var nextMs = startElapsedMs + stepMs
         private var lastWritten: SensorSample? = null
         private var paused = false
@@ -116,7 +113,7 @@ object SensorRecording {
         }
 
         fun setIntervalSec(nowElapsedMs: Long, intervalSec: Int) {
-            val newStepMs = sanitizeIntervalSec(intervalSec) * 1000L
+            val newStepMs = intervalSec.coerceAtLeast(1) * 1000L
             if (newStepMs == stepMs) return
             stepMs = newStepMs
             nextMs = nowElapsedMs + newStepMs

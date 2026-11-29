@@ -104,6 +104,18 @@ class SensorRecordingTest {
     }
 
     @Test
+    fun sameAsGpsKeepsTheThreeSecondGpsRate() {
+        val recorder = SensorRecording.Recorder(3, startElapsedMs = 0, skipUnchanged = false)
+        assertNull(recorder.tick(2_999, 2_999, 120, 80, 200))
+        assertEquals(3_000L, recorder.tick(3_000, 3_000, 120, 80, 200)?.timeMs)
+        assertEquals(6_000L, recorder.tick(6_000, 6_000, 121, 81, 201)?.timeMs)
+
+        val dynamic = SensorRecording.Recorder(5, startElapsedMs = 0, skipUnchanged = false)
+        dynamic.setIntervalSec(0, 3)
+        assertEquals(3_000L, dynamic.tick(3_000, 3_000, 120, 80, 200)?.timeMs)
+    }
+
+    @Test
     fun unchangedValuesAreSkippedButDropoutsAndChangesAreWritten() {
         val recorder = SensorRecording.Recorder(2, startElapsedMs = 0)
         assertNull(recorder.tick(1_999, 1_999, 120, 80, 200))
