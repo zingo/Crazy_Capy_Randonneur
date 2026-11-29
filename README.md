@@ -2,14 +2,16 @@
 
 **Ride all day on one charge.** Crazy Capy Randonneur is an open-source,
 voice-first bike GPS for Android that treats battery life as a first-class
-feature. You load your own GPX route, slip the phone in your pocket, and let
-your ears do the navigating — no accounts, no cloud, no ads.
+feature. You load your own GPX/TCX/KML route, slip the phone in your pocket, and
+let your ears do the navigating. No account is needed, there are no ads or
+telemetry, and maps, routes and rides stay on the device; the only network use
+is map tiles/offline preparation and the optional, read-only COROS sign-in.
 
 > Required: Android **13 (API 33)** — minSdk 33, targetSdk/compileSdk 35.
 >
 > **Current release: [`v0.2.0`](https://github.com/zingo/Crazy_Capy_Randonneur/releases/tag/v0.2.0)** — see [Releases](#releases).
 
-## Why it preserve battery
+## Why it preserves battery
 
 - **Screen off while riding** (screen stays awake only while actually moving; paused/stopped lets it sleep) – guidance is voice-first. A foreground service
   and a light wake lock keep GPS, navigation and speech running while the
@@ -104,8 +106,8 @@ while a ~1 kHz USB power meter records it; the results live in a committed
 harness, presets, warm-up, charging handling, reproducibility) is documented in
 the [power-measurement toolkit](tools/README.md).
 
-This is the groundwork, not the verdict. Results so far: whether the dark map
-beats the light one is still being measured (TODO). For pre-caching, a
+This is the groundwork, not the verdict. Light vs dark map makes no measurable
+power difference in our runs; pick whichever you prefer. For pre-caching, a
 controlled benchmark shows a pre-cached preview uses ~1.4–2.5× less energy and
 ~6–8× less CPU than a live render; on a ride the energy difference is small
 beside the screen, while the CPU and network/tile-fetch savings are the
@@ -119,6 +121,35 @@ overhead dominates the 4.48 W average), so it is not a valid comparison against
 the discharge baseline and was not promoted. The pass instead added the
 background-retry policy and tests documented above; see the PR for the static
 audit and device notes.
+
+## Why it’s different
+
+- **Nothing phones home by default.** No account, no ads, no telemetry, no
+  Play Services. Routes, rides, settings and offline packs are files on your
+  device; the optional COROS integration is read-only and only used when you
+  connect it.
+- **A battery design you can check.** Screen-off voice guidance, a selectable
+  GPS cadence, quiet background retries, and one-button offline packs are backed
+  by a committed power baseline and a documented measurement method — not a
+  marketing claim.
+- **Offline packs built for turns, not just tiles.** One action prepares a route
+  corridor in resumable segments, pre-renders turn previews, supports both map
+  themes, and manages size, expiry, refresh and re-preparation.
+- **Voice first, screen second.** Speed-aware spoken turns with following-turn
+  previews and gentle turn beeps; screen wake follows movement so a paused ride
+  lets the display sleep.
+- **A HUD that still works at a glance.** North-up 3×2 stats, a live next-turn
+  junction preview and a short elevation profile, with distance-along-route vs
+  actual-ridden toggling.
+- **Complete rides, not just a breadcrumb.** Pause/auto-pause, moving average,
+  ascent/descent, GPX/TCX export, rename/reload, and ride detail charts with
+  synthetic or recorded sensor provenance.
+- **Optional sensors and services, never required.** BLE heart rate, cadence and
+  power; rear radar through the separate overlay app; and post-ride COROS
+  matching, HRV, recovery and planned-workout guidance.
+- **Small conveniences for testing and daily use.** Launcher shortcuts for free
+  ride and rides, a full ghost-ride simulator (including simulated radar), and
+  debug-only power/route tooling that never ships in release builds.
 
 ## Highlights
 
@@ -179,15 +210,23 @@ audit and device notes.
 - **Free ride** – start without a route: no green line or guidance, but speed,
   actual distance, average/max, the blue breadcrumb and a GPX are recorded just
   like a routed ride. The HUD shows max speed and straight-line distance home.
-- **Ride history & pause** – One map control: Pause, then Resume or Finish (saves). Auto-pause when you stop (10 s below 2 km/h,
-  resumes when moving again), plus manual Pause/Stop above the map controls.
-  Average speed is moving average; ascent/descent are recorded. Pause freezes tracking; Stop saves the actual ridden track (off-route
-  included) as a standard GPX 1.1 with time, elevation (heart rate when a provider is connected), so it imports into
-  Garmin/Strava/Coros. Progress is
-  appended every 5 minutes (no full rewrite), so an interrupted ride is recovered
-  on the next launch. Routes → Rides lists distance, duration, average and max
-  speed, and each ride can be exported/saved as GPX or TCX, renamed, or loaded back as
-  a route (useful if you found a better way than the original).
+- **Launcher shortcuts** – long-press the app icon for **Free ride** or
+  **Rides**, so a quick spin or yesterday's ride is one tap from the home
+  screen.
+- **Ride history & pause** – one map control for Pause, then Resume or Finish
+  (saves). Auto-pause when you stop (10 s below 2 km/h, resumes when moving
+  again), plus manual Pause/Stop above the map controls. Average speed is moving
+  average; ascent/descent are recorded. Pause freezes tracking; Stop saves the
+  actual ridden track (off-route included) as a standard GPX 1.1 with time,
+  elevation (heart rate when a provider is connected), so it imports into
+  Garmin/Strava/Coros. Progress is appended every 5 minutes (no full rewrite),
+  so an interrupted ride is recovered on the next launch. Routes → Rides lists
+  distance, duration, average and max speed, and each ride can be exported/saved
+  as GPX or TCX, renamed, opened with an elevation/speed chart, or loaded back
+  as a route (useful if you found a better way than the original).
+- **Sensor provenance** – ride summary and history distinguish recorded values
+  from COROS-filled ones and show whether HR/cadence/power came from BLE or a
+  debug injection, so a test ride is never mistaken for a real sensor session.
 - **Waypoint head-up** – POIs baked into your GPX are projected onto the route
   and announced as you approach. Named checkpoints are drawn on the map; tap one
   to read its description.
@@ -200,8 +239,9 @@ audit and device notes.
 - **Live rear-radar (optional)** – when the separate
   [android-bike-radar-overlay](https://github.com/partymola/android-bike-radar-overlay)
   app is installed and you have allowed Crazy Capy on its access screen, Crazy
-  Crazy Capy Randonneur consumes its rear-radar stream and draws real overtaking traffic on the
-  map, alongside a radar battery chip, a tail-light toggle and a toggle that
+  Capy Randonneur consumes its rear-radar stream and draws real overtaking
+  traffic on the map, alongside a radar battery chip, a tail-light toggle and a
+  toggle that
   hides the overlay app's own on-screen radar while you are watching the map.
   Targets show whenever the radar is connected — no ride or route needed; the
   heading is taken from your movement so the dots stay correctly oriented.
@@ -258,36 +298,32 @@ audit and device notes.
 
 ## Screenshots
 
-Screens from the T20Mini. Light and dark maps are both supported; the new free
-ride, ride history and ride detail views are included.
+Screens from the T20Mini (Android 13). The navigation and ride screens were
+captured during a **ghost ride** on the real
+`tools/routes/ystad-onnekoppinge-harlosa.gpx` route loaded on the device, so the
+map, route and turn geometry are real while the movement is simulated. The ride
+history/detail sample is a ghost ride too. COROS is shown **not connected**
+(the test device has no COROS account); there is no rear-radar hardware attached.
 
-| Route ready (light map) | Free ride start | Free ride HUD (dark map) |
+| Navigation HUD with route + turn preview | Free ride start | Free ride HUD |
 | --- | --- | --- |
-| ![Route loaded with the HUD](docs/screenshots/2026-11-16-01-route-loaded.png) | ![Free ride start dialog](docs/screenshots/2026-11-16-02-free-ride-dialog.png) | ![Free ride HUD](docs/screenshots/2026-11-16-03-free-ride-hud.png) |
+| ![North-up 3x2 HUD with next-turn preview and elevation profile on the Ystad route](docs/screenshots/2026-11-29-11-navigation-hud.png) | ![Start free ride dialog](docs/screenshots/2026-11-29-18-free-ride.png) | ![Free ride HUD with max speed and distance home](docs/screenshots/2026-11-29-19-free-ride-hud.png) |
 
-| Ride history | Ride detail with elevation/speed chart | Saved routes |
+| Off route, back-to-route distance + compass | Reverse ride next-turn cue | Sensors with permission withheld |
 | --- | --- | --- |
-| ![Ride history](docs/screenshots/2026-11-16-04-rides.png) | ![Ride detail](docs/screenshots/2026-11-16-05-ride-detail.png) | ![Saved routes](docs/screenshots/2026-11-16-06-saved-routes.png) |
+| ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) | ![Heart-rate and cadence/power sensor settings](docs/screenshots/2026-11-29-01-sensors.png) |
 
-| Sensors with permission withheld | Ride summary with sensor provenance |
-| --- | --- |
-| ![Sensors settings](docs/screenshots/2026-11-29-01-sensors.png) | ![Ride summary showing BLE HR, cadence and power](docs/screenshots/2026-11-29-02-ride-sensors.png) |
+| Prepare route offline | Preparing in the background | Offline pack manager |
+| --- | --- | --- |
+| ![Prepare dialog with Standard/Turn-focused detail, theme, estimate and tuning](docs/screenshots/2026-11-29-10-prepare-offline.png) | ![Background preparation showing map tiles saved and previews warming](docs/screenshots/2026-11-29-12-offline-preparing.png) | ![Grouped real route pack showing segments, size, cap, strategy, tuning and date](docs/screenshots/2026-11-29-07-offline-packs.png) |
 
-| Off route, back-to-route distance + compass | Reverse ride next-turn cue |
-| --- | --- |
-| ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) |
+| Ride history (ghost-ride sample) | Ride detail with speed chart | Battery-saving ride settings |
+| --- | --- | --- |
+| ![Ride history with distance, moving time, average and actions](docs/screenshots/2026-11-29-16-ride-history.png) | ![Ride detail chart and COROS sync status](docs/screenshots/2026-11-29-17-ride-detail.png) | ![Ride settings with popup/notification switches, volumes and 5 s / 3 s / 1 s GPS rate](docs/screenshots/2026-11-29-09-power-settings.png) |
 
-| COROS scheduled-workout guidance (debug fixture) | COROS matched-ride block (injected sidecar) |
-| --- | --- |
-| ![COROS screen showing today's scheduled workout and Open COROS app](docs/screenshots/2026-11-29-05-coros-schedule.png) | ![Ride summary separated into app/COROS fields with match and overlap](docs/screenshots/2026-11-29-06-coros-ride-sync.png) |
-
-| Offline pack manager with real route pack | Prepare offline, already cached |
-| --- | --- |
-| ![Grouped offline pack showing strategy, theme, tuning, size, cap and last-prepared date](docs/screenshots/2026-11-29-07-offline-packs.png) | ![Prepare dialog showing estimate, tuning and an already-ready 3/3 segment status](docs/screenshots/2026-11-29-08-prepare-offline.png) |
-
-| Battery-saving ride settings |
+| COROS not connected (no account on test device) |
 | --- |
-| ![Ride settings with the live-notification switch and 5 s / 3 s / 1 s GPS update rate](docs/screenshots/2026-11-29-09-power-settings.png) |
+| ![COROS dialog showing the not-connected state with a link to Settings](docs/screenshots/2026-11-29-15-coros-not-connected.png) |
 
 ## Getting started
 

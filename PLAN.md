@@ -7,7 +7,7 @@ the phone in the pocket with the screen off, and ride to spoken guidance.
 ## Vision
 
 - Voice-first: spoken turn-by-turn directions ("Turn left in 200 metres") + beeps.
-- Battery-extreme: headless screen-off navigation, adaptive GPS, no Play Services.
+- Battery-extreme: headless screen-off navigation, selectable GPS cadence, no Play Services.
 - Glanceable high-contrast screen when you look.
 - No accounts, no ads, no telemetry.
 
@@ -19,55 +19,64 @@ the phone in the pocket with the screen off, and ride to spoken guidance.
 - Maps: **MapLibre Native (org.maplibre.gl:android-sdk:12.x)** — offline-capable vector maps
   (region download, MBTiles/PMTiles), the engine GraphHopper's navigation SDK builds on.
   Pivot note: Mapsforge/VTM 0.21 dropped the `.map` reader, so we use MapLibre instead.
-- GPS: `LocationManager.GPS_PROVIDER` (no Google Play Services). Currently a
-  flat 3 s interval; adaptive intervals are a future suggestion (below).
+- GPS: `LocationManager.GPS_PROVIDER` (no Google Play Services). The rider
+  picks a 5 s (power-save), 3 s (normal) or 1 s (precise) fix interval;
+  turn-distance-adaptive intervals remain a future suggestion (below).
 - Navigation: track-follow engine — snap to polyline, extract turn instructions from
   track geometry, Android TTS + beeps. Rerouting (GraphHopper/BRouter) deferred.
-- Import: GPX v1.0/1.1 + basic TCX via system file picker; URL import later.
+- Import: GPX v1.0/1.1, TCX and KML via system file picker, share/open-with, or
+  RWGPS public route/profile URLs.
 - Coros: optional read-only COROS integration over the official MCP server —
   browser OAuth (CLI login session + PKCE), Keystore-encrypted tokens,
   activities/HRV/recovery/planned-workout dashboard plus post-ride latest
   activity detail (laps, HR/cadence/power, training load/effect) and
   saved-ride overlap matching with missing-only enrichment; no live in-ride
-  polling. BLE HR/cadence/power remains a separate future adapter.
+  polling. BLE HR/cadence/power is a separate, shipped adapter.
 - Branding: `Crazy Capy-D.png` from crazycapy.com; adaptive + legacy mipmaps via PIL;
   app label "Crazy Capy Randonneur". Notification icon is a separate monochrome silhouette.
 
 ## Repo layout
 
 ```
-CrazyCapyRouting/
+CrazyCapyRandonneur/
 ├── PLAN.md                          (this file)
+├── README.md / AGENTS.md
 ├── branding/                        (downloaded logo + provenance note)
+├── docs/                            (screenshots, power baseline)
+├── tools/                           (power/emulator/dev scripts, test route)
 ├── settings.gradle.kts
 ├── build.gradle.kts
 ├── gradlew / gradle wrapper
 └── app/
     ├── build.gradle.kts             (AGP 8.x, Kotlin 2.x, Compose BOM)
     └── src/main/
-        ├── AndroidManifest.xml      (location fg service, BLE perms)
-        ├── java/com/crazycapy/routing/
-        │   ├── MainActivity.kt + ui/ (Compose screens)
-        │   ├── map/                 (VTM MapManager, overlays)
-        │   ├── gpx/                 (GpxParser, Track, TrackPoint)
-        │   ├── nav/                 (NavEngine, NavState)
-        │   ├── voice/               (TTS phrases + beeps)
-        │   ├── gps/                 (GpsForegroundService)
-        │   ├── settings/            (prefs)
-        │   └── ble/                 (BtHeartRate + SensorManager stub)
-        └── res/                     (themes, adaptive icon, nav composables)
+        ├── AndroidManifest.xml      (location fg service, BLE/radar perms)
+        ├── java/com/crazycapy/randonneur/
+        │   ├── MainActivity.kt + ui/ (Compose screens, HUD, dialogs)
+        │   ├── gpx/                 (GPX/TCX/KML loader, route math, writer)
+        │   ├── nav/                 (NavEngine, TurnAnalyzer, back-to-route)
+        │   ├── voice/               (TTS phrases + beep planner)
+        │   ├── service/             (NavigationService, PrepareService)
+        │   ├── cache/               (offline corridor packs + turn previews)
+        │   ├── state/               (RideStore, RouteStore, history)
+        │   ├── ble/                 (HR, cadence/power, reconnect policy)
+        │   ├── coros/               (optional read-only COROS)
+        │   ├── radar/ + sim/        (rear radar client, ghost ride)
+        │   └── ...
+        ├── aidl|java/es/jjrh/bikeradar/ipc/ (unmodified radar contract)
+        └── res/                     (themes, adaptive icon, shortcuts)
 ```
 
 ## Milestones
 
 - M1 — scaffold & toolchain: JDK 21 / AGP 8.x / platform 35; project boots;
-  map screen shows a Mapsforge region; GPS center/follow; launcher icon from logo.
+  map screen shows a MapLibre region; GPS center/follow; launcher icon from logo.
 - M2 — import & overlay: pick GPX via SAF, parse, draw polyline.
 - M3 — nav core: NavEngine (snap, "Turn left in 200 metres", distance/ETA), TTS.
-- M4 — headless & battery: foreground service, screen-off nav, adaptive GPS,
-  scoped wake-lock, notification.
+- M4 — headless & battery: foreground service, screen-off nav, selectable GPS
+  cadence, scoped wake-lock, notification.
 - M5 — polish: settings UI, big-contrast nav screen, deviation recovery, edge cases.
-- Future — Coros HR/speed; offline reroute (GraphHopper/BRouter); site URL import.
+- Future — offline reroute (GraphHopper/BRouter); further core-power work.
 
 ## Future suggestions
 
