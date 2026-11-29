@@ -195,10 +195,8 @@ object RideStore {
     var totalElapsedSec: Long by mutableStateOf(0L)
     var gpsIntervalSec: Int by mutableStateOf(3)
 
-    /** High-rate sidecar sampling intervals, independent of the GPS rate. */
-    var hrRecordIntervalSec: Int by mutableStateOf(SensorRecording.DEFAULT_INTERVAL_SEC)
-    var cadenceRecordIntervalSec: Int by mutableStateOf(SensorRecording.DEFAULT_INTERVAL_SEC)
-    var powerRecordIntervalSec: Int by mutableStateOf(SensorRecording.DEFAULT_INTERVAL_SEC)
+    /** One shared high-rate sidecar sampling mode for HR, cadence and power. */
+    var sensorRecordMode: SensorRecording.Mode by mutableStateOf(SensorRecording.DEFAULT_MODE)
 
     var lastRideSummary: RideHistory.SavedRide? by mutableStateOf(null)
     var shortcutRequest: String? by mutableStateOf(null)

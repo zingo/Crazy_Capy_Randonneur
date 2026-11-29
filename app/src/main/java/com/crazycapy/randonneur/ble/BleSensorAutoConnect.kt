@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import com.crazycapy.randonneur.state.RideStore
+import com.crazycapy.randonneur.state.SensorRecording
 
 object BleSensorAutoConnect {
     private var registered = false
@@ -44,6 +45,7 @@ object BleSensorAutoConnect {
     }
 
     fun reconnectSaved(context: Context) {
+        if (!SensorRecording.isEnabled(RideStore.sensorRecordMode)) return
         val bluetoothOn = BleHrProvider.isBluetoothEnabled()
         val permitted = BleHrProvider.hasPermissions(context)
         reconnect(
@@ -64,6 +66,17 @@ object BleSensorAutoConnect {
         )
     }
 
+    fun applyRecordingMode(context: Context) {
+        if (SensorRecording.isEnabled(RideStore.sensorRecordMode)) {
+            reconnectSaved(context)
+            return
+        }
+        BleHrProvider.stopScan()
+        BleHrProvider.setAutoReconnect(false)
+        BleCyclingProvider.stopScan()
+        BleCyclingProvider.setAutoReconnect(false)
+    }
+
     private fun reconnect(
         provider: BleSensorProvider,
         address: String?,
@@ -73,7 +86,14 @@ object BleSensorAutoConnect {
         permitted: Boolean,
     ) {
         val link = SavedSensorLink(address, autoConnect)
-        if (!SensorAutoConnectPolicy.shouldAttempt(link, bluetoothOn, permitted, provider.isLinkActiveFor(address))) {
+        val shouldAttempt = SensorAutoConnectPolicy.shouldAttempt(
+            link,
+            bluetoothOn,
+            permitted,
+            provider.isLinkActiveFor(address),
+            SensorRecording.isEnabled(RideStore.sensorRecordMode),
+        )
+        if (!shouldAttempt) {
             return
         }
         provider.reconnectSaved(address, name)

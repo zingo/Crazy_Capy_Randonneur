@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.crazycapy.randonneur.ble.BleCyclingProvider
 import com.crazycapy.randonneur.ble.BleHrProvider
+import com.crazycapy.randonneur.ble.BleSensorAutoConnect
 import com.crazycapy.randonneur.ble.CyclingPhase
 import com.crazycapy.randonneur.ble.CyclingSensorState
 import com.crazycapy.randonneur.state.RideStore
@@ -308,34 +309,16 @@ private fun SensorSettings(
 ) {
     SettingsPage {
         SettingsSection(
-            title = "Recording intervals",
-            subtitle = "High-rate sensor sidecar, independent of the GPS rate · one shared service tick · default 2 s",
+            title = "Sensor recording",
+            subtitle = "One shared high-rate interval for HR, cadence and power · default 2 s · independent of GPS unless set to Same as GPS",
         ) {
-            RecordIntervalChoices(
-                title = "Heart rate",
-                subtitle = "Write the latest bpm every…",
-                selected = RideStore.hrRecordIntervalSec,
-                onSelect = {
-                    RideStore.hrRecordIntervalSec = it
+            SensorRecordModeChoices(
+                selected = RideStore.sensorRecordMode,
+                gpsIntervalSec = RideStore.gpsIntervalSec,
+                onSelect = { mode ->
+                    RideStore.sensorRecordMode = mode
                     RouteStore.saveSettings(context)
-                },
-            )
-            RecordIntervalChoices(
-                title = "Cadence",
-                subtitle = "Write the latest rpm every…",
-                selected = RideStore.cadenceRecordIntervalSec,
-                onSelect = {
-                    RideStore.cadenceRecordIntervalSec = it
-                    RouteStore.saveSettings(context)
-                },
-            )
-            RecordIntervalChoices(
-                title = "Power",
-                subtitle = "Write the latest watts every…",
-                selected = RideStore.powerRecordIntervalSec,
-                onSelect = {
-                    RideStore.powerRecordIntervalSec = it
-                    RouteStore.saveSettings(context)
+                    BleSensorAutoConnect.applyRecordingMode(context)
                 },
             )
         }
@@ -763,18 +746,44 @@ private fun SettingChoices(
 }
 
 @Composable
-private fun RecordIntervalChoices(
-    title: String,
-    subtitle: String,
-    selected: Int,
-    onSelect: (Int) -> Unit,
+private fun SensorRecordModeChoices(
+    selected: SensorRecording.Mode,
+    gpsIntervalSec: Int,
+    onSelect: (SensorRecording.Mode) -> Unit,
 ) {
-    SettingChoices(title = title, subtitle = subtitle) {
-        SensorRecording.INTERVALS_SEC.forEach { sec ->
-            TextButton(onClick = { onSelect(sec) }) {
-                Text(if (selected == sec) "$sec s ✓" else "$sec s")
+    val subtitle = when (selected) {
+        SensorRecording.Mode.OFF ->
+            "Off: no BLE scanning or automatic reconnect, and no sidecar rows or GPX sensor tags written. Saved sensor choices are kept; connected sensors may keep showing live values."
+        SensorRecording.Mode.SAME_AS_GPS ->
+            "Follows the GPS update rate (${gpsIntervalSec} s now) and changes when the GPS rate changes."
+        else ->
+            "HR, cadence and power are sampled together every ${selected.seconds} s."
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        SettingLabel("Recording interval", subtitle)
+        val fixed = SensorRecording.FIXED_INTERVALS_SEC.map(SensorRecording::fromIntervalSec)
+        Row(Modifier.fillMaxWidth()) {
+            fixed.forEach { mode ->
+                ModeButton(mode, selected, Modifier.weight(1f), onSelect)
             }
         }
+        Row(Modifier.fillMaxWidth()) {
+            listOf(SensorRecording.Mode.SAME_AS_GPS, SensorRecording.Mode.OFF).forEach { mode ->
+                ModeButton(mode, selected, Modifier.weight(1f), onSelect)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeButton(
+    mode: SensorRecording.Mode,
+    selected: SensorRecording.Mode,
+    modifier: Modifier,
+    onSelect: (SensorRecording.Mode) -> Unit,
+) {
+    TextButton(onClick = { onSelect(mode) }, modifier = modifier) {
+        Text(if (selected == mode) "${mode.label} ✓" else mode.label)
     }
 }
 

@@ -94,7 +94,7 @@ actually runs out of memory.
 
 Before opening a PR, verify behavior on the emulator; use a physical device
 (T20Mini/phone) when emulator limits matter (BLE/radio, real GPS, hardware) or
-when a spot-check is really needed. Put the evidence in the PR description. Currently 343 unit tests + 5 instrumented tests (4 ghost-ride, 1 sensor-settings).
+when a spot-check is really needed. Put the evidence in the PR description. Currently 348 unit tests + 5 instrumented tests (4 ghost-ride, 1 sensor-settings).
 
 Device test notes:
 - The phone's notification is blocked at OS level (`dumpsys notification` shows
@@ -185,7 +185,7 @@ Device test notes:
   `navVolume` (0 = off), persisted by `RouteStore`.
 - Settings UI lives in `MainActivity.kt` (dialogs); new settings need a
   `RideStore` field + a `RouteStore` save/load key.
-- Tests: JUnit for JVM unit tests (currently 343), instrumented ghost-ride and
+- Tests: JUnit for JVM unit tests (currently 348), instrumented ghost-ride and
   sensor-settings tests in `app/src/androidTest`.
 
 ## User shorthand

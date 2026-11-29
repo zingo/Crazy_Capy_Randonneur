@@ -85,6 +85,29 @@ class SensorAutoConnectPolicyTest {
     }
 
     @Test
+    fun offRecordingModeBlocksAutomaticScansAndReconnects() {
+        assertFalse(
+            SensorAutoConnectPolicy.shouldAttempt(
+                saved,
+                bluetoothOn = true,
+                permissionGranted = true,
+                alreadyActive = false,
+                recordingEnabled = false,
+            ),
+        )
+        assertFalse(
+            SensorAutoConnectPolicy.retryAllowed(
+                autoConnect = true,
+                bluetoothOn = true,
+                permissionGranted = true,
+                appForeground = true,
+                rideActive = true,
+                recordingEnabled = false,
+            ),
+        )
+    }
+
+    @Test
     fun retriesWhileForegroundOrRiding() {
         assertTrue(
             SensorAutoConnectPolicy.retryAllowed(

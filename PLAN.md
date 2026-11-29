@@ -106,7 +106,7 @@ CrazyCapyRandonneur/
 
 - **Release:** `v0.2.0` (2026-10-11) — see the README [Releases](README.md#releases)
   section. `versionName = "0.2.0"`, `minSdk = 33` (Android 13+).
-- **M1–M4 done & verified**, M5 polish largely shipped. 344 unit tests +
+- **M1–M4 done & verified**, M5 polish largely shipped. 348 unit tests +
   instrumented ghost-ride/sensor-settings tests pass on Capy15 (Android 15 AVD)
   via `./gradlew :app:connectedDebugAndroidTest`.
 - Shipped: TrainingHud → compact 3×2 top-left HUD (speed | covered | elapsed /
@@ -308,15 +308,21 @@ CrazyCapyRandonneur/
   add `SET_CADENCE` and `SET_POWER`. Emulator/T20 checks cover
   UI/permission/scan/cancel, Bluetooth off→on reconnect attempts and
   debug-driven HUD/history; real GATT still needs a physical sensor.
-- **High-rate sensor recording**: independent HR/cadence/power intervals
-  (1/2/5/10 s, default 2 s) are persisted in Settings → Sensors. A single
-  recorder on the existing one-second service tick writes due channels to a
-  compact `ride-<id>.sensors.csv` sidecar (`time_ms,hr,cadence,power`), skipping
-  unchanged values and stopping on pause/auto-pause/finish; the in-progress log
-  is atomically promoted on finish/recovery. GPX/TCX remain position-based and
-  unchanged, while ride detail plots the sidecar HR series and shows the sensor
-  sample count. Rides recorded before the sidecar still open normally (empty
-  sensor series). The same pass fixed ride-point timestamps, which previously
+- **High-rate sensor recording**: one shared HR/cadence/power recording mode
+  (1/2/5/10 s, default 2 s, Same as GPS, or Don't scan/save) is persisted in
+  Settings → Sensors. `Same as GPS` resolves the current GPS rate every tick, so
+  it follows GPS changes; fixed choices stay independent of the GPS interval.
+  A single recorder on the existing one-second service tick writes all channels
+  to a compact `ride-<id>.sensors.csv` sidecar (`time_ms,hr,cadence,power`),
+  skipping unchanged values and stopping on pause/auto-pause/finish; the
+  in-progress log is atomically promoted on finish/recovery. `Don't scan/save`
+  creates no recorder, writes no sidecar rows or GPX sensor tags and stops
+  automatic BLE scans/reconnect attempts while keeping saved sensor choices (an
+  already-connected sensor may keep showing live values). GPX/TCX remain
+  position-based and unchanged, while ride detail plots the sidecar HR series and
+  shows the sensor sample count. Rides recorded before the sidecar still open
+  normally (empty sensor series). Legacy per-channel interval keys migrate to the
+  shared mode on load. The same pass fixed ride-point timestamps, which previously
   used elapsed-realtime and produced 1970 GPX times.
 - **Battery/power regression pass**: reconnect retries are now gated by the pure
   `SensorAutoConnectPolicy.retryAllowed` (foreground app or active ride, plus

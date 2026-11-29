@@ -6,12 +6,49 @@ package com.crazycapy.randonneur.state
 
 object SensorRecording {
 
-    val INTERVALS_SEC = listOf(1, 2, 5, 10)
+    enum class Mode(val persisted: String, val label: String, val seconds: Int? = null) {
+        SEC_1("1", "1 s", 1),
+        SEC_2("2", "2 s", 2),
+        SEC_5("5", "5 s", 5),
+        SEC_10("10", "10 s", 10),
+        SAME_AS_GPS("gps", "Same as GPS"),
+        OFF("off", "Don't scan/save"),
+        ;
+
+        val isOff: Boolean get() = this == OFF
+    }
+
+    val FIXED_INTERVALS_SEC = listOf(1, 2, 5, 10)
+    val MODES = listOf(
+        Mode.SEC_1,
+        Mode.SEC_2,
+        Mode.SEC_5,
+        Mode.SEC_10,
+        Mode.SAME_AS_GPS,
+        Mode.OFF,
+    )
+    val DEFAULT_MODE = Mode.SEC_2
     const val DEFAULT_INTERVAL_SEC = 2
     const val HEADER = "time_ms,hr,cadence,power"
 
+    fun isEnabled(mode: Mode): Boolean = !mode.isOff
+
+    fun parseMode(value: String?): Mode {
+        val clean = value?.trim()?.lowercase()
+        return MODES.firstOrNull { it.persisted == clean } ?: DEFAULT_MODE
+    }
+
+    fun fromIntervalSec(value: Int?): Mode =
+        MODES.firstOrNull { it.seconds != null && it.seconds == value } ?: DEFAULT_MODE
+
     fun sanitizeIntervalSec(value: Int?): Int =
-        value?.takeIf { it in INTERVALS_SEC } ?: DEFAULT_INTERVAL_SEC
+        value?.takeIf { it in FIXED_INTERVALS_SEC } ?: DEFAULT_INTERVAL_SEC
+
+    fun effectiveIntervalSec(mode: Mode, gpsIntervalSec: Int): Int? = when (mode) {
+        Mode.OFF -> null
+        Mode.SAME_AS_GPS -> gpsIntervalSec.coerceAtLeast(1)
+        else -> mode.seconds ?: DEFAULT_INTERVAL_SEC
+    }
 
     data class SensorSample(
         val timeMs: Long,
@@ -52,19 +89,12 @@ object SensorRecording {
         text.lineSequence().mapNotNull(::decodeLine).toList()
 
     class Recorder(
-        hrIntervalSec: Int = DEFAULT_INTERVAL_SEC,
-        cadenceIntervalSec: Int = DEFAULT_INTERVAL_SEC,
-        powerIntervalSec: Int = DEFAULT_INTERVAL_SEC,
+        intervalSec: Int = DEFAULT_INTERVAL_SEC,
         startElapsedMs: Long,
         private val skipUnchanged: Boolean = true,
     ) {
-        private val hrStepMs = sanitizeIntervalSec(hrIntervalSec) * 1000L
-        private val cadenceStepMs = sanitizeIntervalSec(cadenceIntervalSec) * 1000L
-        private val powerStepMs = sanitizeIntervalSec(powerIntervalSec) * 1000L
-
-        private var nextHrMs = startElapsedMs + hrStepMs
-        private var nextCadenceMs = startElapsedMs + cadenceStepMs
-        private var nextPowerMs = startElapsedMs + powerStepMs
+        private var stepMs = sanitizeIntervalSec(intervalSec) * 1000L
+        private var nextMs = startElapsedMs + stepMs
         private var lastWritten: SensorSample? = null
         private var paused = false
         private var stopped = false
@@ -85,10 +115,15 @@ object SensorRecording {
             stopped = true
         }
 
+        fun setIntervalSec(nowElapsedMs: Long, intervalSec: Int) {
+            val newStepMs = sanitizeIntervalSec(intervalSec) * 1000L
+            if (newStepMs == stepMs) return
+            stepMs = newStepMs
+            nextMs = nowElapsedMs + newStepMs
+        }
+
         fun resetSchedule(nowElapsedMs: Long) {
-            nextHrMs = nowElapsedMs + hrStepMs
-            nextCadenceMs = nowElapsedMs + cadenceStepMs
-            nextPowerMs = nowElapsedMs + powerStepMs
+            nextMs = nowElapsedMs + stepMs
         }
 
         fun tick(
@@ -99,13 +134,8 @@ object SensorRecording {
             power: Int?,
         ): SensorSample? {
             if (stopped || paused) return null
-            val hrDue = nowElapsedMs >= nextHrMs
-            val cadenceDue = nowElapsedMs >= nextCadenceMs
-            val powerDue = nowElapsedMs >= nextPowerMs
-            if (!hrDue && !cadenceDue && !powerDue) return null
-            if (hrDue) nextHrMs = advance(nextHrMs, nowElapsedMs, hrStepMs)
-            if (cadenceDue) nextCadenceMs = advance(nextCadenceMs, nowElapsedMs, cadenceStepMs)
-            if (powerDue) nextPowerMs = advance(nextPowerMs, nowElapsedMs, powerStepMs)
+            if (nowElapsedMs < nextMs) return null
+            nextMs = advance(nextMs, nowElapsedMs, stepMs)
 
             val sample = SensorSample(wallNowMs, hr, cadence, power)
             if (!sample.hasValues() && lastWritten?.hasValues() != true) return null

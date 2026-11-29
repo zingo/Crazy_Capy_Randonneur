@@ -15,8 +15,10 @@ object SensorAutoConnectPolicy {
         bluetoothOn: Boolean,
         permissionGranted: Boolean,
         alreadyActive: Boolean,
+        recordingEnabled: Boolean = true,
     ): Boolean =
-        !link.address.isNullOrBlank() &&
+        recordingEnabled &&
+            !link.address.isNullOrBlank() &&
             link.autoConnect &&
             bluetoothOn &&
             permissionGranted &&
@@ -28,6 +30,8 @@ object SensorAutoConnectPolicy {
         permissionGranted: Boolean,
         appForeground: Boolean,
         rideActive: Boolean,
+        recordingEnabled: Boolean = true,
     ): Boolean =
-        autoConnect && bluetoothOn && permissionGranted && (appForeground || rideActive)
+        recordingEnabled &&
+            autoConnect && bluetoothOn && permissionGranted && (appForeground || rideActive)
 }

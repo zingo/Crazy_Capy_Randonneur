@@ -18,14 +18,18 @@ is map tiles/offline preparation and the optional, read-only COROS sign-in.
   display sleeps — the single biggest win on an OLED phone.
 - **GPS cadence setting** – choose 5 s (power-save), 3 s (normal) or 1 s (precise). Also a steady fix interval (no Play Services
   fused location, no cloud round-trips) is plenty for turn-by-turn guidance.
-- **High-rate sensor recording without a second timer** – heart rate,
-  cadence and power each get their own recording interval (1/2/5/10 s,
-  **default 2 s**), independent of the GPS rate. Samples go to a compact
-  per-ride sidecar that drives the high-resolution ride-detail charts; GPX/TCX
-  stay position-based and are never padded with repeated points. One existing
-  service tick schedules all three, unchanged values are skipped, and recording
-  stops on pause/auto-pause/finish — no extra timer, alarm or wake lock, so the
-  2 s default causes no background wake-up.
+- **High-rate sensor recording without a second timer** – one shared recording
+  interval for heart rate, cadence and power: 1 s, 2 s (**default**), 5 s, 10 s,
+  **Same as GPS** (follows the GPS rate live) or **Don't scan/save** (off).
+  Samples go to a compact per-ride sidecar that drives the high-resolution
+  ride-detail charts; GPX/TCX stay position-based and are never padded with
+  repeated points. One existing service tick schedules all three channels,
+  unchanged values are skipped, and recording stops on pause/auto-pause/finish —
+  no extra timer, alarm or wake lock, so the 2 s default causes no background
+  wake-up. When set to **Don't scan/save**, automatic BLE scanning and reconnect
+  attempts stay off and no sensor sidecar rows or GPX sensor tags are written for
+  the ride; already-connected sensors may keep showing live HUD values, and your
+  saved sensor choices are never deleted.
 - **Prepare route offline** – one action per saved route (also offered when a
   route loads) downloads MapLibre offline regions in ~10 km corridor segments
   (1.5 km either side) and then pre-renders every turn preview and corridor tile
@@ -194,8 +198,11 @@ audit and device notes.
 - **BLE heart rate** – pair a standard Bluetooth LE heart-rate strap (service
   `0x180D`) from **Settings → Heart rate**: scan, pick a device, and the latest
   bpm is recorded into rides and the GPX/TCX history with the existing HR path;
-  it is also sampled at the selected 1/2/5/10 s interval (default 2 s) into the
-  high-rate ride sidecar used for charts, while GPX keeps HR at GPS points.
+  it is also sampled at the shared sensor interval (default 2 s; choose 1/2/5/10
+  s, Same as GPS, or Don't scan/save) into the high-rate ride sidecar used for
+  charts, while GPX keeps HR at GPS points. With recording off, the app does not
+  scan or auto-reconnect for the ride and writes no sidecar rows or GPX sensor
+  tags, but keeps your saved sensor choice.
   The last strap is remembered: on app/ride start it reconnects automatically
   when Bluetooth is on and permission is granted, then backs off gently
   (5/15/30/60 s) if it drops. Retries stop when the app is backgrounded without
@@ -213,7 +220,7 @@ audit and device notes.
   badges, each labelled with its source (BLE/DEBUG). Cadence and power are
   recorded per ride point and written to history GPX (`gpxtpx:cad` /
   `gpxtpx:power`) and TCX (`Cadence` / `Watts`), with separate high-rate copies
-  in the ride sidecar at their own 1/2/5/10 s intervals (default 2 s). The
+  in the ride sidecar at the same shared sensor interval (default 2 s). The
   selected sensor reconnects
   automatically on app/ride start when Bluetooth and permission allow (same
   5/15/30/60 s backoff), while an explicit **Disconnect** stops that until the
@@ -232,7 +239,7 @@ audit and device notes.
   actual ridden track (off-route included) as a standard GPX 1.1 with time,
   elevation (heart rate when a provider is connected), so it imports into
   Garmin/Strava/Coros. A compact sensor sidecar records HR/cadence/power at
-  their own intervals and feeds the high-resolution ride-detail chart, without
+  one shared interval and feeds the high-resolution ride-detail chart, without
   repeating positions in GPX/TCX. Progress is appended every 5 minutes (no full
   rewrite), so an interrupted ride is recovered on the next launch. Routes →
   Rides lists distance, duration, average and max speed, and each ride can be
@@ -324,9 +331,9 @@ history/detail sample is a ghost ride too. COROS is shown **not connected**
 | --- | --- | --- |
 | ![North-up 3x2 HUD with next-turn preview and elevation profile on the Ystad route](docs/screenshots/2026-11-29-11-navigation-hud.png) | ![Start free ride dialog](docs/screenshots/2026-11-29-18-free-ride.png) | ![Free ride HUD with max speed and distance home](docs/screenshots/2026-11-29-19-free-ride-hud.png) |
 
-| Off route, back-to-route distance + compass | Reverse ride next-turn cue | Sensor recording intervals and BLE status |
+| Off route, back-to-route distance + compass | Reverse ride next-turn cue | Shared sensor recording selector and BLE status |
 | --- | --- | --- |
-| ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) | ![Separate heart-rate, cadence and power recording intervals (default 2 s) with Bluetooth sensor status](docs/screenshots/2026-11-29-20-sensor-recording.png) |
+| ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) | ![One shared heart-rate, cadence and power recording interval selector (default 2 s) with Bluetooth sensor status](docs/screenshots/2026-11-29-21-sensor-recording.png) |
 
 | Prepare route offline | Preparing in the background | Offline pack manager |
 | --- | --- | --- |
@@ -458,8 +465,9 @@ fix pipeline and asserts arrival with turn announcements.
   toggle the **Prepare routes offline** prompt; manage downloaded offline map
   packs (delete one or all, total vs cap, expired flags) and clear all route
   preview caches; set the offline theme default, storage cap and pack expiry;
-  the **Sensors** tab sets separate HR/cadence/power recording intervals
-  (1/2/5/10 s, default 2 s) and shows heart-rate and cadence/power status
+  the **Sensors** tab sets one shared HR/cadence/power recording interval
+  (1/2/5/10 s, default 2 s, Same as GPS or Don't scan/save) and shows heart-rate
+  and cadence/power status
   (permission, Bluetooth, saved/auto-reconnect, connecting, connected or error)
   with scan, connect-saved and explicit disconnect; manage your saved routes; start a
   **ghost ride**; and reach the app-version/about section plus
