@@ -10,6 +10,7 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.crazycapy.randonneur.BuildConfig
 import com.crazycapy.randonneur.state.RideHistory
 import com.crazycapy.randonneur.state.RideStore
 import com.crazycapy.randonneur.state.RouteStore
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -47,7 +49,9 @@ data class CorosRideSync(
     val syncing: Boolean = false,
     val error: String? = null,
     val message: String? = null,
+    val attemptMs: Long? = null,
     val completedAtMs: Long? = null,
+    val matched: Boolean = false,
 )
 
 object CorosController {
@@ -71,10 +75,51 @@ object CorosController {
         private set
     var rideSyncStates: Map<String, CorosRideSync> by mutableStateOf(emptyMap())
         private set
+    var scheduleWorkouts: List<CorosScheduledWorkout> by mutableStateOf(emptyList())
+        private set
+
+    private const val COROS_APP_PACKAGE = "com.coros.coros"
 
     private var token: CorosToken? = null
     private var job: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    fun applyDebugFixture(
+        connected: Boolean,
+        statusOverride: CorosStatus,
+        schedule: List<CorosScheduledWorkout> = emptyList(),
+        snapshotData: CorosSnapshot? = null,
+        latest: CorosLatestActivity? = null,
+        syncStates: Map<String, CorosRideSync> = emptyMap(),
+        errorText: String? = null,
+    ) {
+        if (!BuildConfig.DEBUG) return
+        token = if (connected) {
+            CorosToken(
+                accessToken = "debug",
+                refreshToken = null,
+                expiresAtMs = Long.MAX_VALUE,
+                clientId = "debug",
+                issuer = RideStore.corosRegion.issuer,
+                region = RideStore.corosRegion,
+            )
+        } else {
+            null
+        }
+        job?.cancel()
+        job = null
+        loginUrl = null
+        error = errorText
+        loading = false
+        snapshot = snapshotData
+        lastSyncMs = snapshotData?.fetchedAtMs
+        latestActivity = latest
+        lastActivityError = null
+        activityLoading = false
+        scheduleWorkouts = schedule
+        rideSyncStates = syncStates
+        status = statusOverride
+    }
 
     fun init(context: Context) {
         val app = context.applicationContext
@@ -123,6 +168,7 @@ object CorosController {
         latestActivity = null
         lastActivityError = null
         activityLoading = false
+        scheduleWorkouts = emptyList()
         status = CorosStatus.WAITING
         job = scope.launch {
             try {
@@ -206,6 +252,11 @@ object CorosController {
 
     fun isConnected(): Boolean = token != null
 
+    fun canAutoSync(): Boolean = CorosSyncPolicy.canAutoSync(isConnected(), status)
+
+    fun todayWorkout(): CorosScheduledWorkout? =
+        CorosScheduleSelector.relevant(scheduleWorkouts, LocalDate.now(), Instant.now().epochSecond)
+
     fun refreshLatestActivity(context: Context) {
         val app = context.applicationContext
         val current = token ?: return
@@ -231,15 +282,20 @@ object CorosController {
 
     fun syncRide(context: Context, ride: RideHistory.SavedRide) {
         val app = context.applicationContext
+        val now = System.currentTimeMillis()
         val current = token ?: run {
             updateRideSync(
                 ride.id,
-                CorosRideSync(error = "COROS not connected", completedAtMs = System.currentTimeMillis()),
+                CorosRideSync(
+                    error = "COROS is not connected. Sign in under Settings → COROS, then retry.",
+                    attemptMs = now,
+                    completedAtMs = now,
+                ),
             )
             return
         }
         if (rideSyncStates[ride.id]?.syncing == true) return
-        updateRideSync(ride.id, CorosRideSync(syncing = true))
+        updateRideSync(ride.id, CorosRideSync(syncing = true, attemptMs = now))
         scope.launch {
             try {
                 val fresh = ensureFresh(current)
@@ -255,18 +311,21 @@ object CorosController {
                 val rideStart = ride.startedAtMs / 1000L
                 val length = (if (ride.totalSec > 0) ride.totalSec else ride.durationSec)
                     .coerceAtLeast(0L)
-                val match = CorosRideMatcher.select(rideStart, rideStart + length, records)
+                val rideEnd = rideStart + length
+                val match = CorosRideMatcher.select(rideStart, rideEnd, records)
                 if (match == null) {
                     val existing = RideHistory.loadEnrichment(app, ride.id)
+                    val done = System.currentTimeMillis()
                     updateRideSync(
                         ride.id,
                         CorosRideSync(
                             message = if (existing == null) {
-                                "No overlapping COROS activity in the last 14 days."
+                                CorosSyncPolicy.noMatchMessage(rideStart, rideEnd)
                             } else {
-                                "No new overlap; keeping the existing COROS match."
+                                CorosSyncPolicy.keepExistingMessage(rideStart, rideEnd)
                             },
-                            completedAtMs = System.currentTimeMillis(),
+                            attemptMs = now,
+                            completedAtMs = done,
                         ),
                     )
                     return@launch
@@ -278,6 +337,7 @@ object CorosController {
                         ride.id,
                         CorosRideSync(
                             error = "Matched COROS activity has no id",
+                            attemptMs = now,
                             completedAtMs = System.currentTimeMillis(),
                         ),
                     )
@@ -305,15 +365,17 @@ object CorosController {
                 } catch (_: Exception) {
                     emptyList()
                 }
-                val now = System.currentTimeMillis()
-                val enrichment = CorosEnrichment.from(match, detail, laps, now)
+                val done = System.currentTimeMillis()
+                val enrichment = CorosEnrichment.from(match, detail, laps, done)
                 RideHistory.saveEnrichment(app, ride.id, enrichment)
                 updateRideSync(
                     ride.id,
                     CorosRideSync(
                         message = "Matched ${detail.title ?: "COROS activity"} · " +
                             "overlap ${match.overlapSec / 60} min",
-                        completedAtMs = now,
+                        attemptMs = now,
+                        completedAtMs = done,
+                        matched = true,
                     ),
                 )
             } catch (cancelled: CancellationException) {
@@ -323,6 +385,7 @@ object CorosController {
                     ride.id,
                     CorosRideSync(
                         error = failure.message ?: "Could not sync this ride",
+                        attemptMs = now,
                         completedAtMs = System.currentTimeMillis(),
                     ),
                 )
@@ -347,6 +410,7 @@ object CorosController {
         lastActivityError = null
         activityLoading = false
         rideSyncStates = emptyMap()
+        scheduleWorkouts = emptyList()
         loading = false
         status = CorosStatus.NOT_CONNECTED
     }
@@ -364,6 +428,7 @@ object CorosController {
             val hrv = section(current, client, "querySleepHrv", JSONObject())
             val recovery = section(current, client, "queryRecoveryStatus", JSONObject())
             val schedule = section(current, client, "queryTrainingSchedule", JSONObject())
+            scheduleWorkouts = CorosScheduleParser.parse(schedule.lines)
             fetchLatestActivity(client, current)
             val fetchedAt = System.currentTimeMillis()
             snapshot = CorosSnapshot(activities, hrv, recovery, schedule, fetchedAt)
@@ -467,6 +532,32 @@ object CorosController {
             put("startDate", start.format(DateTimeFormatter.BASIC_ISO_DATE))
             put("endDate", end.format(DateTimeFormatter.BASIC_ISO_DATE))
             put("limit", 20)
+        }
+    }
+
+    fun openCorosApp(context: Context): Boolean {
+        val app = context.applicationContext
+        val launch = app.packageManager.getLaunchIntentForPackage(COROS_APP_PACKAGE)
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { app.startActivity(launch) }.isSuccess) return true
+        }
+        return runCatching {
+            app.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$COROS_APP_PACKAGE"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            true
+        }.getOrElse {
+            runCatching {
+                app.startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=$COROS_APP_PACKAGE"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                true
+            }.getOrDefault(false)
         }
     }
 

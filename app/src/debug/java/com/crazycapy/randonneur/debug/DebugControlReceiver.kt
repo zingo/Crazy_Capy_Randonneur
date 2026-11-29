@@ -54,11 +54,21 @@ import android.util.Log
 import com.crazycapy.randonneur.ble.BleCyclingProvider
 import com.crazycapy.randonneur.ble.BleHrProvider
 import com.crazycapy.randonneur.cache.RouteCache
+import com.crazycapy.randonneur.coros.CorosActivityDetail
+import com.crazycapy.randonneur.coros.CorosController
+import com.crazycapy.randonneur.coros.CorosLatestActivity
+import com.crazycapy.randonneur.coros.CorosRideSync
+import com.crazycapy.randonneur.coros.CorosScheduledWorkout
+import com.crazycapy.randonneur.coros.CorosSection
+import com.crazycapy.randonneur.coros.CorosSnapshot
+import com.crazycapy.randonneur.coros.CorosStatus
 import com.crazycapy.randonneur.gpx.Track
 import com.crazycapy.randonneur.gpx.TrackLoader
 import com.crazycapy.randonneur.service.NavigationService
 import com.crazycapy.randonneur.state.RideStore
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 
 class DebugControlReceiver : BroadcastReceiver() {
 
@@ -72,6 +82,11 @@ class DebugControlReceiver : BroadcastReceiver() {
                 ACTION_SET_HR -> setHr(context, intent)
                 ACTION_SET_CADENCE -> setCadence(context, intent)
                 ACTION_SET_POWER -> setPower(context, intent)
+                ACTION_SET_COROS_FIXTURE -> setCorosFixture(intent)
+                ACTION_CLEAR_COROS_FIXTURE -> CorosController.applyDebugFixture(
+                    connected = false,
+                    statusOverride = CorosStatus.NOT_CONNECTED,
+                )
                 ACTION_STOP -> { RideStore.precacheAskSuppressed = false; NavigationService.stop(context) }
                 else -> {}
             }
@@ -198,6 +213,92 @@ class DebugControlReceiver : BroadcastReceiver() {
         Log.i(TAG, "Started prefill of ${track.name} (tilesOnly=$tilesOnly)")
     }
 
+
+    private fun setCorosFixture(intent: Intent) {
+        val error = intent.getStringExtra(EXTRA_COROS_ERROR)
+        val connected = intent.getBooleanExtra(EXTRA_COROS_CONNECTED, error == null)
+        val today = LocalDate.now()
+        val startOfDay = today.atStartOfDay(ZoneId.systemDefault()).toEpochSecond()
+        val title = intent.getStringExtra(EXTRA_COROS_WORKOUT) ?: "Endurance ride"
+        val workouts = listOf(
+            CorosScheduledWorkout(
+                id = "debug-today",
+                title = title,
+                date = today.toString(),
+                startTimestampSec = startOfDay + 9 * 3600,
+                durationSec = 3600.0,
+                distanceM = 42_000.0,
+                sportType = 1,
+                status = "planned",
+            ),
+            CorosScheduledWorkout(
+                id = "debug-next",
+                title = "Recovery spin",
+                date = today.plusDays(2).toString(),
+                startTimestampSec = today.plusDays(2).atStartOfDay(ZoneId.systemDefault())
+                    .toEpochSecond() + 10 * 3600,
+                durationSec = 2400.0,
+                distanceM = 20_000.0,
+                sportType = 1,
+                status = "planned",
+            ),
+        )
+        val now = System.currentTimeMillis()
+        val snapshot = CorosSnapshot(
+            activities = CorosSection(listOf("Debug activity · 2026-11-29 · 42 km")),
+            hrv = CorosSection(listOf("HRV 62 ms")),
+            recovery = CorosSection(listOf("Recovery 84%")),
+            schedule = CorosSection(emptyList()),
+            fetchedAtMs = now,
+        )
+        val latest = if (error == null) {
+            CorosLatestActivity(
+                detail = CorosActivityDetail(
+                    labelId = "debug-activity",
+                    sportType = 1,
+                    title = "Debug ride",
+                    date = today.toString(),
+                    startTimestampSec = startOfDay + 8 * 3600,
+                    durationSec = 3600.0,
+                    distanceM = 42_000.0,
+                    avgHr = 138,
+                    maxHr = 171,
+                    avgCadence = 84,
+                    maxCadence = 102,
+                    avgPowerW = 186,
+                    maxPowerW = 420,
+                    trainingLoad = 92.0,
+                    trainingEffect = 3.1,
+                ),
+            )
+        } else {
+            null
+        }
+        val rideId = intent.getStringExtra(EXTRA_COROS_RIDE_ID)
+        val syncStates = if (rideId.isNullOrBlank()) {
+            emptyMap()
+        } else {
+            mapOf(
+                rideId to CorosRideSync(
+                    error = error,
+                    message = intent.getStringExtra(EXTRA_COROS_SYNC_MESSAGE),
+                    attemptMs = now,
+                    completedAtMs = now,
+                ),
+            )
+        }
+        CorosController.applyDebugFixture(
+            connected = connected,
+            statusOverride = if (error != null) CorosStatus.ERROR else CorosStatus.CONNECTED,
+            schedule = workouts,
+            snapshotData = if (error == null) snapshot else null,
+            latest = latest,
+            syncStates = syncStates,
+            errorText = error,
+        )
+        Log.i(TAG, "Installed COROS debug fixture (connected=$connected, error=$error)")
+    }
+
     /** Reads a numeric extra regardless of whether it was sent as int/long/float/double/string. */
     private fun Intent.numberExtra(key: String, default: Double): Double =
         when (val v = extras?.get(key)) {
@@ -218,6 +319,8 @@ class DebugControlReceiver : BroadcastReceiver() {
         const val ACTION_SET_HR = "com.crazycapy.randonneur.debug.SET_HR"
         const val ACTION_SET_CADENCE = "com.crazycapy.randonneur.debug.SET_CADENCE"
         const val ACTION_SET_POWER = "com.crazycapy.randonneur.debug.SET_POWER"
+        const val ACTION_SET_COROS_FIXTURE = "com.crazycapy.randonneur.debug.SET_COROS_FIXTURE"
+        const val ACTION_CLEAR_COROS_FIXTURE = "com.crazycapy.randonneur.debug.CLEAR_COROS_FIXTURE"
         const val ACTION_STOP = "com.crazycapy.randonneur.debug.STOP"
         const val EXTRA_BPM = "bpm"
         const val EXTRA_RPM = "rpm"
@@ -234,5 +337,10 @@ class DebugControlReceiver : BroadcastReceiver() {
         const val EXTRA_BENCH_SECONDS = "benchSeconds"
         const val EXTRA_BENCH_SLEEP_MS = "benchSleepMs"
         const val EXTRA_TARGET_RPS = "targetRps"
+        const val EXTRA_COROS_CONNECTED = "connected"
+        const val EXTRA_COROS_ERROR = "corosError"
+        const val EXTRA_COROS_WORKOUT = "corosWorkout"
+        const val EXTRA_COROS_RIDE_ID = "corosRideId"
+        const val EXTRA_COROS_SYNC_MESSAGE = "corosSyncMessage"
     }
 }

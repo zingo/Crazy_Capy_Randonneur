@@ -374,9 +374,7 @@ private fun ConnectionSettings(
                 title = "COROS status",
                 subtitle = corosStatusText(),
             ) {
-                if (CorosController.status == CorosStatus.CONNECTED) {
-                    TextButton(onClick = onShowCorosData) { Text("View data") }
-                }
+                TextButton(onClick = onShowCorosData) { Text("Open") }
             }
             CorosController.error?.let {
                 Text(

@@ -29,10 +29,9 @@ import com.crazycapy.randonneur.coros.CorosEnrichment
 import com.crazycapy.randonneur.coros.CorosHrZone
 import com.crazycapy.randonneur.coros.CorosLap
 import com.crazycapy.randonneur.coros.CorosMerge
-import com.crazycapy.randonneur.coros.MergedValue
-import com.crazycapy.randonneur.coros.MetricSource
+import com.crazycapy.randonneur.coros.CorosProvenancePlanner
+import com.crazycapy.randonneur.coros.CorosSyncPolicy
 import com.crazycapy.randonneur.state.RideHistory
-import com.crazycapy.randonneur.state.SensorProvenance
 import com.crazycapy.randonneur.voice.Phrases
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -60,26 +59,19 @@ internal fun CorosRideBlock(
     val metrics = remember(enrichment, appHr, appCadence, appPower, appElevation) {
         CorosMerge.merge(appHr, appElevation, null, enrichment, appCadence, appPower)
     }
-    val provenance = SensorProvenance.from(
-        hasHr = appHr.isNotEmpty(),
-        hasCadence = appCadence.isNotEmpty(),
-        hasPower = appPower.isNotEmpty(),
-        metrics = metrics,
-    )
-
     Spacer(Modifier.height(10.dp))
     HorizontalDivider()
-    provenance.summary()?.let {
-        Text("Sensors: $it", style = MaterialTheme.typography.bodySmall)
-    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("COROS", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         TextButton(
             onClick = { CorosController.syncRide(context, ride) },
-            enabled = connected && sync?.syncing != true,
+            enabled = sync?.syncing != true,
         ) {
-            Text(if (enrichment == null) "Sync COROS" else "Refresh")
+            Text(CorosSyncPolicy.buttonLabel(enrichment != null, sync))
         }
+    }
+    CorosSyncPolicy.lastAttemptLine(sync, enrichment?.syncedAtMs)?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall)
     }
     when {
         sync?.syncing == true -> Text("Matching COROS activity…", style = MaterialTheme.typography.bodySmall)
@@ -94,13 +86,16 @@ internal fun CorosRideBlock(
     }
     if (!connected) {
         Text(
-            "Connect COROS in Settings to sync this ride.",
+            "Connect COROS in Settings, then Sync again.",
             style = MaterialTheme.typography.bodySmall,
         )
     }
     if (enrichment == null) {
         if (sync?.message == null && sync?.error == null && sync?.syncing != true) {
-            Text("Not synced with COROS.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "No COROS match stored for this ride yet. Sync after the watch uploads it.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         return
     }
@@ -111,16 +106,26 @@ internal fun CorosRideBlock(
             "${formatClock(data.activityEndSec)}",
         style = MaterialTheme.typography.bodySmall,
     )
-    val contributed = contributedMetrics(metrics)
-    if (contributed.isEmpty()) {
+    val provenance = CorosProvenancePlanner.from(metrics, data)
+    if (provenance.appRecorded.isNotEmpty()) {
+        Text("Recorded by app · ${provenance.appRecorded.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall)
+    }
+    if (provenance.corosAdded.isNotEmpty()) {
+        Text("Filled from COROS:", style = MaterialTheme.typography.bodySmall)
+        provenance.corosAdded.forEach { line ->
+            Text("  • $line", style = MaterialTheme.typography.bodySmall)
+        }
+    } else {
         Text(
-            "App data already covers the available COROS summary.",
+            "COROS added no summary fields; app data already covers them.",
             style = MaterialTheme.typography.bodySmall,
         )
-    } else {
-        contributed.forEach { line ->
-            Text("$line · COROS", style = MaterialTheme.typography.bodySmall)
-        }
+    }
+    if (provenance.keptApp.isNotEmpty()) {
+        Text(
+            "App values kept for: ${provenance.keptApp.joinToString(", ")}",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
     if (data.hrZones.isNotEmpty()) {
         Text("HR zones · COROS", style = MaterialTheme.typography.bodySmall)
@@ -152,32 +157,6 @@ private fun matchedLine(data: CorosEnrichment): String {
     val date = data.activityDate?.takeIf { it.isNotBlank() }
     val head = name ?: data.activityId ?: "COROS activity"
     return if (date != null) "Matched: $head · $date" else "Matched: $head"
-}
-
-private fun contributedMetrics(metrics: com.crazycapy.randonneur.coros.RideMetrics): List<String> {
-    val out = mutableListOf<String>()
-    fun int(label: String, value: MergedValue<Int>?) {
-        if (value?.source == MetricSource.COROS && value.value != null) {
-            out.add("$label ${value.value}")
-        }
-    }
-    fun dbl(label: String, value: MergedValue<Double>?, unit: String = "") {
-        if (value?.source == MetricSource.COROS && value.value != null) {
-            out.add("$label ${formatNumber(value.value)}$unit")
-        }
-    }
-    int("avg HR", metrics.avgHr)
-    int("max HR", metrics.maxHr)
-    int("avg cadence", metrics.avgCadence)
-    int("max cadence", metrics.maxCadence)
-    int("avg power", metrics.avgPowerW)
-    int("max power", metrics.maxPowerW)
-    dbl("training load", metrics.trainingLoad)
-    dbl("aerobic TE", metrics.aerobicTrainingEffect)
-    dbl("anaerobic TE", metrics.anaerobicTrainingEffect)
-    dbl("calories", metrics.calories)
-    dbl("elevation gain", metrics.elevationGainM, " m")
-    return out
 }
 
 private fun zoneLine(zone: CorosHrZone): String {

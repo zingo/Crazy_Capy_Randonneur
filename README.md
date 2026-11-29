@@ -204,15 +204,23 @@ debug-build-only; release builds carry none of it.
   The best overlap wins and its detail/laps are stored in a sidecar JSON next
   to the ride, adding only missing metrics (COROS HR when the app recorded
   none, cadence, power, training load/effect, calories, elevation, HR zones
-  and lap summary) with a **COROS** label in ride detail and history. Ride
-  summary/detail now shows a compact **Sensors:** line naming the app HR,
-  cadence and power contributors plus **COROS** only when it actually filled a
-  gap. The GPX points are never modified, app BLE/HR values always win, and TCX
-  export fills only the summary fields the app lacked. Ride detail has a manual **Sync COROS**
-  retry with matched/unmatched/error states; there is no polling loop. Pick
-  Auto/EU/US/CN before connecting; changing the region requires signing in
-  again. The integration is read-only and does not start workouts or stream
-  live sensors. Disconnect clears the stored tokens.
+  and lap summary) with a **COROS** label in ride detail and history. The GPX
+  points are never modified, app BLE/HR values always win, and TCX export fills
+  only the summary fields the app lacked. Ride detail has a manual
+  **Sync COROS** action that becomes **Sync again** after any attempt, shows the
+  last attempt time, and replaces the same sidecar instead of duplicating it.
+  Unmatched rides explain the ride time window and ask you to save/upload on the
+  watch before retrying; errors and matches can always be retried. The
+  post-Finish attempt is a single shot only while signed in and connected; a
+  manual retry stays available when disconnected. The COROS screen shows the
+  most relevant scheduled workout for today (or the next one), with an **Open
+  COROS app** button and no claim that Crazy Capy can start the watch remotely.
+  Ride summary/detail separates **Recorded by app** values from **Filled from
+  COROS** fields, names the matched activity and overlap, and lists which COROS
+  values were skipped because app data was authoritative. Pick Auto/EU/US/CN
+  before connecting; changing the region requires signing in again. The
+  integration is read-only and does not start workouts or stream live sensors.
+  Disconnect clears the stored tokens.
 
 ### Testing
 - **Ghost ride simulator** – try any route without leaving home: follow a
@@ -247,6 +255,10 @@ ride, ride history and ride detail views are included.
 | Off route, back-to-route distance + compass | Reverse ride next-turn cue |
 | --- | --- |
 | ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) |
+
+| COROS scheduled-workout guidance (debug fixture) | COROS matched-ride block (injected sidecar) |
+| --- | --- |
+| ![COROS screen showing today's scheduled workout and Open COROS app](docs/screenshots/2026-11-29-05-coros-schedule.png) | ![Ride summary separated into app/COROS fields with match and overlap](docs/screenshots/2026-11-29-06-coros-ride-sync.png) |
 
 ## Getting started
 
@@ -374,7 +386,8 @@ fix pipeline and asserts arrival with turn announcements.
   read-only integration: choose Auto/EU/US/CN, Connect (opens the COROS sign-in
   page), Cancel while waiting, or Disconnect; once connected, **COROS data**
   shows the latest completed activity (with lap summary) plus recent
-  activities, HRV, recovery and planned workouts. Saved rides gain a small
+  activities, HRV, recovery and planned workouts (today's or the next relevant
+  one, with an Open COROS app action). Saved rides gain a small
   **COROS** badge when matched; open a ride to see the overlap, contributed
   metrics, HR zones/laps and to retry the match.
 

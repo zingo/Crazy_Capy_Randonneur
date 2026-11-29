@@ -19,6 +19,8 @@
                 <action android:name="com.crazycapy.randonneur.debug.SET_HR" />
                 <action android:name="com.crazycapy.randonneur.debug.SET_CADENCE" />
                 <action android:name="com.crazycapy.randonneur.debug.SET_POWER" />
+                <action android:name="com.crazycapy.randonneur.debug.SET_COROS_FIXTURE" />
+                <action android:name="com.crazycapy.randonneur.debug.CLEAR_COROS_FIXTURE" />
                 <action android:name="com.crazycapy.randonneur.debug.STOP" />
             </intent-filter>
         </receiver>
