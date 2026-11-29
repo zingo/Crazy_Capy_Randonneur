@@ -105,7 +105,7 @@ import com.crazycapy.randonneur.ui.dialogs.LicensesDialog
 import com.crazycapy.randonneur.ui.dialogs.OfflinePacksDialog
 import com.crazycapy.randonneur.ui.dialogs.PrepareRouteDialog
 import com.crazycapy.randonneur.ui.dialogs.RoutesDialog
-import com.crazycapy.randonneur.ui.dialogs.SettingsDialog
+import com.crazycapy.randonneur.ui.dialogs.SettingsScreen
 import com.crazycapy.randonneur.ui.dialogs.RideHistoryDialog
 import com.crazycapy.randonneur.ui.dialogs.StartRideDialog
 import com.crazycapy.randonneur.ui.helpers.centerOnLastKnown
@@ -577,7 +577,7 @@ internal fun NavigationMapScreen(
     }
 
     // Dialogs triggered by state flags.
-    if (showSettings) SettingsDialog(onDismiss = { showSettings = false }, onShowLicenses = { showLicenses = true }, onShowRoutes = { showRoutes = true }, onShowOfflinePacks = { showOfflinePacks = true }, onStartGhost = { pendingStart = if (RideStore.track != null) RideMode.GHOST else RideMode.FREE }, ghostAvailable = true, versionName = BuildConfig.VERSION_NAME, versionCode = BuildConfig.VERSION_CODE, buildType = BuildConfig.BUILD_TYPE)
+    if (showSettings) SettingsScreen(onDismiss = { showSettings = false }, onShowLicenses = { showLicenses = true }, onShowRoutes = { showRoutes = true }, onShowOfflinePacks = { showOfflinePacks = true }, onStartGhost = { pendingStart = if (RideStore.track != null) RideMode.GHOST else RideMode.FREE }, ghostAvailable = true, versionName = BuildConfig.VERSION_NAME, versionCode = BuildConfig.VERSION_CODE, buildType = BuildConfig.BUILD_TYPE)
     if (showLicenses) LicensesDialog(onDismiss = { showLicenses = false })
     if (showOfflinePacks) OfflinePacksDialog(onDismiss = { showOfflinePacks = false })
     cpPopup?.let { wpt ->

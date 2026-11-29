@@ -16,6 +16,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.core.view.WindowCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.crazycapy.randonneur.ble.BleCyclingProvider
 import com.crazycapy.randonneur.ble.BleHrProvider
 import com.crazycapy.randonneur.cache.OfflinePrune
@@ -67,7 +70,10 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !RideStore.darkMap
                 }
             }
-            MaterialTheme {
+            val systemDark = isSystemInDarkTheme()
+            MaterialTheme(
+                colorScheme = if (systemDark) darkColorScheme() else lightColorScheme(),
+            ) {
                 NavigationMapScreen(
                     onImportRequest = { picker.launch(arrayOf("*/*")) },
                     onLoadSavedRoute = { id -> applySavedRoute(id) },
