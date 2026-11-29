@@ -146,13 +146,15 @@ class NavEngine(initialTrack: Track? = null) {
 
         if (offTrack) {
             offRoute = true
-            val bearingToRoute = Geo.bearingDegrees(lat, lon, snap.nearest.first, snap.nearest.second)
-            when (offRouteTracker.onOffRouteFix(snap.distM)) {
-                OffRoutePrompt.FIRST ->
-                    listeners.forEach { it(NavEvent.OffRoute(lat, lon, snap.nearest, snap.distM, bearingToRoute)) }
-                OffRoutePrompt.REARMED ->
-                    listeners.forEach { it(NavEvent.OffRouteStill(lat, lon, snap.nearest, snap.distM, bearingToRoute)) }
-                OffRoutePrompt.NONE -> Unit
+            val prompt = offRouteTracker.onOffRouteFix(snap.distM)
+            if (prompt != OffRoutePrompt.NONE) {
+                val bearingToRoute = Geo.bearingDegrees(lat, lon, snap.nearest.first, snap.nearest.second)
+                val event = if (prompt == OffRoutePrompt.FIRST) {
+                    NavEvent.OffRoute(lat, lon, snap.nearest, snap.distM, bearingToRoute)
+                } else {
+                    NavEvent.OffRouteStill(lat, lon, snap.nearest, snap.distM, bearingToRoute)
+                }
+                listeners.forEach { it(event) }
             }
             return
         }

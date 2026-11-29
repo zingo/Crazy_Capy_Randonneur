@@ -265,6 +265,7 @@ class NavigationService : Service() {
         RideStore.nextPoiIndex = null
         RideStore.offRouteActive = false
         RideStore.offRouteM = 0.0
+        RideStore.offRouteBearingDeg = 0.0
         RideStore.offRouteAcknowledged = false
         RideStore.nextTurnDegrees = null
         RideStore.nextTurnM = null
@@ -413,6 +414,10 @@ class NavigationService : Service() {
         engine!!.setReverse(newReverse)
         val restartFrom = if (newReverse) t.lengthMeters - alongOriginal else alongOriginal
         engine!!.seedAlong(restartFrom)
+        RideStore.offRouteActive = false
+        RideStore.offRouteM = 0.0
+        RideStore.offRouteBearingDeg = 0.0
+        RideStore.offRouteAcknowledged = false
         refreshPoiTracker()
         if (RideStore.mode == RideMode.GHOST) {
             restartGhostSim(restartFrom)
@@ -1105,6 +1110,7 @@ class NavigationService : Service() {
         RideStore.powerSource = null
         RideStore.offRouteActive = false
         RideStore.offRouteM = 0.0
+        RideStore.offRouteBearingDeg = 0.0
         RideStore.offRouteAcknowledged = false
         RideStore.nextTurnDegrees = null
         RideStore.nextTurnM = null

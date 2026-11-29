@@ -30,6 +30,14 @@ class BackToRouteTest {
     }
 
     @Test
+    fun arrowAndWordWrapAcrossNorth() {
+        assertEquals("↑", BackToRoute.arrow(-1.0))
+        assertEquals("↑", BackToRoute.arrow(359.0))
+        assertEquals("north-west", BackToRoute.directionWord(-45.0))
+        assertEquals("east", BackToRoute.directionWord(450.0))
+    }
+
+    @Test
     fun firstFixPromptsThenUnchangedDistanceStaysQuiet() {
         val t = OffRouteTracker(rearmM = 20.0, rearmFraction = 0.2, minFixesBetween = 3)
         assertEquals(OffRoutePrompt.FIRST, t.onOffRouteFix(120.0))
@@ -49,6 +57,13 @@ class BackToRouteTest {
         // It must make fresh progress before speaking again.
         assertEquals(OffRoutePrompt.NONE, t.onOffRouteFix(85.0))
         assertEquals(OffRoutePrompt.NONE, t.onOffRouteFix(84.0))
+    }
+
+    @Test
+    fun movingAwayFromRouteDoesNotRearm() {
+        val t = OffRouteTracker(rearmM = 20.0, rearmFraction = 0.2, minFixesBetween = 3)
+        assertEquals(OffRoutePrompt.FIRST, t.onOffRouteFix(100.0))
+        repeat(8) { assertEquals(OffRoutePrompt.NONE, t.onOffRouteFix(300.0)) }
     }
 
     @Test

@@ -80,33 +80,17 @@ class OffRouteTracker(
 /** Absolute return-bearing helpers for the north-up map and spoken cue. */
 object BackToRoute {
 
+    private val ARROWS = arrayOf("↑", "↗", "→", "↘", "↓", "↙", "←", "↖")
+    private val WORDS = arrayOf(
+        "north", "north-east", "east", "south-east",
+        "south", "south-west", "west", "north-west",
+    )
+
     /** A single arrow glyph for an 8-way absolute bearing (0 = north, 90 = east). */
-    fun arrow(bearingDeg: Double): String {
-        return when (sector(bearingDeg)) {
-            0 -> "↑"
-            1 -> "↗"
-            2 -> "→"
-            3 -> "↘"
-            4 -> "↓"
-            5 -> "↙"
-            6 -> "←"
-            else -> "↖"
-        }
-    }
+    fun arrow(bearingDeg: Double): String = ARROWS[sector(bearingDeg)]
 
     /** Spoken compass word matching [arrow]. */
-    fun directionWord(bearingDeg: Double): String {
-        return when (sector(bearingDeg)) {
-            0 -> "north"
-            1 -> "north-east"
-            2 -> "east"
-            3 -> "south-east"
-            4 -> "south"
-            5 -> "south-west"
-            6 -> "west"
-            else -> "north-west"
-        }
-    }
+    fun directionWord(bearingDeg: Double): String = WORDS[sector(bearingDeg)]
 
     /** 0 = north, 1 = north-east, 2 = east, ... 4 = south, ... 7 = north-west. */
     private fun sector(bearingDeg: Double): Int {

@@ -194,6 +194,43 @@ class NavEngineTest {
     }
 
     @Test
+    fun offRouteReturnBearingPointsAtRoute() {
+        val straight = Track(
+            "straight",
+            listOf(TrackPoint(53.0, 10.00000), TrackPoint(53.0, 10.01000)),
+        )
+        val got = ArrayList<NavEvent>()
+        val e = NavEngine(straight)
+        e.addListener { got.add(it) }
+
+        // ~111 m north of the route: the return bearing points south.
+        e.update(53.001, 10.005)
+        val north = got.filterIsInstance<NavEvent.OffRoute>().single()
+        assertEquals(180.0, north.bearingToRouteDeg, 1.0)
+
+        // ~111 m south re-arms only if it had rejoined; test the bearing afresh.
+        val gotSouth = ArrayList<NavEvent>()
+        val south = NavEngine(straight)
+        south.addListener { gotSouth.add(it) }
+        south.update(52.999, 10.005)
+        assertEquals(0.0, gotSouth.filterIsInstance<NavEvent.OffRoute>().single().bearingToRouteDeg, 1.0)
+    }
+
+    @Test
+    fun leavingAgainAfterRejoinPromptsFirstAgain() {
+        val e = NavEngine(track)
+        val got = ArrayList<NavEvent>()
+        e.addListener { got.add(it) }
+
+        e.update(53.02, 10.0)
+        e.update(track.points[0].lat, track.points[0].lon)
+        e.update(53.02, 10.0)
+
+        assertEquals(2, got.filterIsInstance<NavEvent.OffRoute>().size)
+        assertEquals(1, got.filterIsInstance<NavEvent.BackOnRoute>().size)
+    }
+
+    @Test
     fun stayingStillOffRouteDoesNotRepeatPrompts() {
         val e = NavEngine(track)
         val got = ArrayList<NavEvent>()
@@ -303,6 +340,18 @@ class NavEngineTest {
         val e = NavEngine(track)
         e.setReverse(true)
         assertEquals(reversed.first(), e.peekNextTurn())
+    }
+
+    @Test
+    fun reverseClearsOffRouteState() {
+        engine.update(53.02, 10.0)
+        assertTrue(engine.isOffRoute)
+        engine.setReverse(true)
+        assertTrue(!engine.isOffRoute)
+        // The first fix in the new direction prompts afresh rather than staying mute.
+        engine.update(53.02, 10.0)
+        assertTrue(engine.isOffRoute)
+        assertEquals(2, events.filterIsInstance<NavEvent.OffRoute>().size)
     }
 
     @Test

@@ -55,10 +55,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.crazycapy.randonneur.cache.RouteCache
-import com.crazycapy.randonneur.nav.BackToRoute
 import com.crazycapy.randonneur.cache.RouteIdentity
 import com.crazycapy.randonneur.cache.TurnProjection
 import com.crazycapy.randonneur.gpx.TrackHash
+import com.crazycapy.randonneur.nav.BackToRoute
 import com.crazycapy.randonneur.state.RideStore
 import com.crazycapy.randonneur.voice.Phrases
 import com.crazycapy.randonneur.CACHED_IMG_PX
