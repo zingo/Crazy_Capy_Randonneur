@@ -65,4 +65,23 @@ class SensorProvenanceTest {
         assertEquals(listOf("BLE HR", "BLE cadence", "BLE power"), provenance.labels())
         assertNull(SensorProvenance().summary())
     }
+
+    @Test
+    fun showsOnlyCorosWhenTheAppRecordedNoSensors() {
+        val metrics = CorosMerge.merge(
+            appHr = emptyList(),
+            appElevationGainM = null,
+            appCalories = null,
+            enrichment = coros,
+        )
+        val provenance = SensorProvenance.from(
+            hasHr = false,
+            hasCadence = false,
+            hasPower = false,
+            metrics = metrics,
+        )
+
+        assertEquals(listOf("COROS"), provenance.labels())
+        assertEquals("COROS", provenance.summary())
+    }
 }

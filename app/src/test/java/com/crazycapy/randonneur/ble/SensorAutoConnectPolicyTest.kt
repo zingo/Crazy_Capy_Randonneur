@@ -48,6 +48,14 @@ class SensorAutoConnectPolicyTest {
         )
         assertFalse(
             SensorAutoConnectPolicy.shouldAttempt(
+                saved.copy(address = " "),
+                bluetoothOn = true,
+                permissionGranted = true,
+                alreadyActive = false,
+            ),
+        )
+        assertFalse(
+            SensorAutoConnectPolicy.shouldAttempt(
                 saved,
                 bluetoothOn = false,
                 permissionGranted = true,

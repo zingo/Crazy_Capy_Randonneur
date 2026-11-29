@@ -733,6 +733,7 @@ private fun SettingChoices(
 
 private fun cyclingStatusText(context: Context, state: CyclingSensorState): String {
     if (!BleCyclingProvider.hasPermissions(context)) return "Permission needed"
+    if (!BleCyclingProvider.isBluetoothEnabled()) return "Bluetooth is off"
     return when (state.phase) {
         CyclingPhase.IDLE -> {
             val saved = RideStore.cyclingDeviceName ?: RideStore.cyclingDeviceAddress
@@ -831,6 +832,7 @@ private fun formatTuningKm(km: Double): String =
 
 private fun hrStatusText(context: Context, state: HrSensorState): String {
     if (!BleHrProvider.hasPermissions(context)) return "Permission needed"
+    if (!BleHrProvider.isBluetoothEnabled()) return "Bluetooth is off"
     return when (state.phase) {
         HrPhase.IDLE -> state.error?.let { "Error: $it" } ?: run {
             val saved = RideStore.hrDeviceName ?: RideStore.hrDeviceAddress
