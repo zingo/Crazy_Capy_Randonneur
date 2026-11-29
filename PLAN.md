@@ -299,6 +299,17 @@ CrazyCapyRouting/
   add `SET_CADENCE` and `SET_POWER`. Emulator/T20 checks cover
   UI/permission/scan/cancel, Bluetooth off→on reconnect attempts and
   debug-driven HUD/history; real GATT still needs a physical sensor.
+- **Battery/power regression pass**: reconnect retries are now gated by the pure
+  `SensorAutoConnectPolicy.retryAllowed` (foreground app or active ride, plus
+  Bluetooth on and permission granted), so backgrounded non-riding sessions and
+  explicit disconnects stop retrying instead of spinning. The app-wide
+  auto-connect receiver is still registered once, and the duplicate onCreate
+  reconnect was removed in favour of onStart. Offline-prepare recovery uses
+  exponential 30 s WorkManager backoff and finishes instead of retrying when a
+  prepare service is already active. COROS remains explicit-refresh plus one
+  post-Finish sync (no polling/monitor). Unit tests cover the retry gate; a
+  short T20 power run was recorded but was invalid for comparison because the
+  tablet was USB-charging, so no baseline numbers were changed.
 - **QA (checkpoint markers)**: a checkpoint whose GPX `<wpt>` has no `<desc>`
   used to produce malformed GeoJSON (a stray quote), so MapLibre rejected the
   whole POI source and the markers silently vanished while the HUD's km-CP kept

@@ -45,7 +45,6 @@ class MainActivity : ComponentActivity() {
         BleHrProvider.init(appContext)
         BleCyclingProvider.init(appContext)
         BleSensorAutoConnect.init(appContext)
-        BleSensorAutoConnect.reconnectSaved(appContext)
         OfflinePrune.pruneAtStartup(appContext)
         if (PrepareRecovery.load(appContext) != null) {
             if (PrepareRecoveryWork.workerRunning) {
@@ -96,6 +95,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        BleSensorAutoConnect.setForeground(true)
         BleSensorAutoConnect.reconnectSaved(this)
         RadarClient.refreshAvailability(this)
         RadarClient.restoreOverlay()
@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        BleSensorAutoConnect.setForeground(false)
         // We are no longer drawing the map, and nothing on the overlay app's
         // side hands the rider their own radar display back on its own.
         RadarClient.releaseOverlay()

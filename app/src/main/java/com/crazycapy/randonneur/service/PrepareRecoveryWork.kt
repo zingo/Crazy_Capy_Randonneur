@@ -38,7 +38,7 @@ class PrepareRecoveryWorker(
             val context = applicationContext
             val pending = PrepareRecovery.load(context) ?: return Result.success()
             if (PrepareService.active || RoutePrepare.state.running || RoutePrepare.state.paused) {
-                return Result.retry()
+                return Result.success()
             }
             val track = PrepareRecovery.resolveTrack(context, pending)
             if (track == null) {
@@ -68,7 +68,7 @@ class PrepareRecoveryWorker(
                     break
                 }
                 if (!state.running && !state.paused) break
-                if (PrepareService.active) return Result.retry()
+                if (PrepareService.active) return Result.success()
                 val notification = PrepareNotifications.build(context, state, true)
                 val key = notificationKey(notification, state)
                 if (key != lastKey) {
@@ -132,7 +132,7 @@ object PrepareRecoveryWork {
                     .setRequiredNetworkType(NetworkType.CONNECTED)
                     .build(),
             )
-            .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniqueWork(UNIQUE_NAME, policy, request)
