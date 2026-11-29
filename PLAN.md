@@ -138,10 +138,12 @@ CrazyCapyRouting/
   (`users/<id>/routes.json`) lists public routes to pick from; both are exposed
   in the Routes dialog ("RWGPS"), no account or premium required.
 - Turn guidance: speed-aware advance + near-turn notices that also announce the
-  following turn, "go on for x.x km" heads-up, off-route / back-on-route prompts,
-  and gentle **turn beeps** that shorten as the turn nears (relaxed 2 s minimum
+  following turn, "go on for x.x km" heads-up, off-route / back-on-route prompts
+  with a north-up distance+compass return cue, hysteresis on rejoin, and
+  meaningful-progress reminder re-arming, and gentle **turn beeps** that shorten as the turn nears (relaxed 2 s minimum
   interval, 150 m window; decoupled from the popup via a `turnActive` flag;
-  volume slider, 0 = off).
+  volume slider, 0 = off). Reverse direction is computed on the reversed
+  track, so turn order, distances and left/right cues flip with the ride.
 - Settings: toggles for next-turn popup, per-second live notification, and audio
   ducking; separate **turn-beep** and **navigation-voice** volume sliders;
   saved-routes manager; ghost-ride launcher; about + open-source licenses.

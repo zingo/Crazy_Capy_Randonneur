@@ -806,6 +806,7 @@ class NavigationService : Service() {
             is NavEvent.OffRoute -> {
                 RideStore.offRouteActive = true
                 RideStore.offRouteM = event.distanceM
+                RideStore.offRouteBearingDeg = event.bearingToRouteDeg
                 RideStore.offRouteAcknowledged = false
                 spokenText(event)?.let { speak(it) }
                 updateNotification(notifSummary())
@@ -813,11 +814,13 @@ class NavigationService : Service() {
             is NavEvent.OffRouteStill -> {
                 if (RideStore.offRouteAcknowledged) return
                 RideStore.offRouteM = event.distanceM
+                RideStore.offRouteBearingDeg = event.bearingToRouteDeg
                 spokenText(event)?.let { speak(it) }
             }
             is NavEvent.BackOnRoute -> {
                 RideStore.offRouteActive = false
                 RideStore.offRouteM = 0.0
+                RideStore.offRouteBearingDeg = 0.0
                 RideStore.offRouteAcknowledged = false
                 spokenText(event)?.let { speak(it) }
                 updateNotification(notifSummary())

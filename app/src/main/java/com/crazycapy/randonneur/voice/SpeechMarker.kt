@@ -36,8 +36,8 @@ fun spokenText(event: NavEvent): String? = when (event) {
     is NavEvent.TurnNow -> Phrases.turnNow(maneuverFor(event.turn.degrees))
     is NavEvent.TurnPassed -> null
     is NavEvent.GoStraight -> Phrases.goOn(event.distanceToTurnM)
-    is NavEvent.OffRoute -> Phrases.offRoute(event.distanceM)
-    is NavEvent.OffRouteStill -> Phrases.offRouteStill()
+    is NavEvent.OffRoute -> Phrases.offRoute(event.distanceM, event.bearingToRouteDeg)
+    is NavEvent.OffRouteStill -> Phrases.offRouteStill(event.distanceM, event.bearingToRouteDeg)
     is NavEvent.BackOnRoute -> Phrases.backOnRoute()
     is NavEvent.Arrived -> Phrases.arrived()
 }

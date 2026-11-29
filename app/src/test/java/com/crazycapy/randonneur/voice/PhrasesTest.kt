@@ -88,6 +88,8 @@ class PhrasesTest {
         assertTrue(Phrases.offRoute(120.0).contains("120 m"))
         assertTrue(Phrases.offRoute(80.0).contains("80 m"))
         assertEquals("Still off the route", Phrases.offRouteStill())
+        assertTrue(Phrases.offRoute(120.0, 270.0).contains("Back to route: 120 m, west"))
+        assertTrue(Phrases.offRouteStill(80.0, 45.0).contains("Back to route: 80 m, north-east"))
         assertEquals("Portions of the route reversed", Phrases.routeReversed())
         assertEquals("Riding the original direction", Phrases.routeOriginalDirection())
     }
