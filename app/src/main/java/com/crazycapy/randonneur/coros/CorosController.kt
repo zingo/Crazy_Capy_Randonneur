@@ -51,7 +51,6 @@ data class CorosRideSync(
     val message: String? = null,
     val attemptMs: Long? = null,
     val completedAtMs: Long? = null,
-    val matched: Boolean = false,
 )
 
 object CorosController {
@@ -375,7 +374,6 @@ object CorosController {
                             "overlap ${match.overlapSec / 60} min",
                         attemptMs = now,
                         completedAtMs = done,
-                        matched = true,
                     ),
                 )
             } catch (cancelled: CancellationException) {

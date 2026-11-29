@@ -126,7 +126,6 @@ internal fun CorosDialog(
     )
 }
 
-
 @Composable
 private fun ScheduledWorkoutSection(
     workouts: List<CorosScheduledWorkout>,
