@@ -21,6 +21,12 @@ object OfflinePrune {
     var notice: String? by mutableStateOf(null)
         private set
 
+    fun takeNotice(): String? {
+        val current = notice ?: return null
+        notice = null
+        return current
+    }
+
     var revision: Int by mutableStateOf(0)
         private set
 
