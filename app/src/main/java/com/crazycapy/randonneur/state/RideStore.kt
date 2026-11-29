@@ -141,6 +141,9 @@ object RideStore {
     var offRouteActive: Boolean by mutableStateOf(false)
     var offRouteM: Double by mutableStateOf(0.0)
 
+    /** Absolute bearing to the nearest route point (0 = north, 90 = east). */
+    var offRouteBearingDeg: Double by mutableStateOf(0.0)
+
     /** Rider acknowledged they are off route; suppress repeat reminders. */
     var offRouteAcknowledged: Boolean by mutableStateOf(false)
 
@@ -382,6 +385,7 @@ object RideStore {
         status = null
         offRouteActive = false
         offRouteM = 0.0
+        offRouteBearingDeg = 0.0
         offRouteAcknowledged = false
         nextTurnDegrees = null
         nextTurnM = null

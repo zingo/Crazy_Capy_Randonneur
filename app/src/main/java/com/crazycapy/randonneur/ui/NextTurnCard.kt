@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.crazycapy.randonneur.cache.RouteCache
+import com.crazycapy.randonneur.nav.BackToRoute
 import com.crazycapy.randonneur.cache.RouteIdentity
 import com.crazycapy.randonneur.cache.TurnProjection
 import com.crazycapy.randonneur.gpx.TrackHash
@@ -247,7 +248,7 @@ fun OffRouteAck(modifier: Modifier = Modifier) {
             Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "Off route · ${Phrases.formatDistance(RideStore.offRouteM)}",
+                "Back to route: ${Phrases.formatDistance(RideStore.offRouteM)} ${BackToRoute.arrow(RideStore.offRouteBearingDeg)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )

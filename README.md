@@ -106,14 +106,19 @@ debug-build-only; release builds carry none of it.
 - **Voice turn-by-turn** – speed-aware advance notices ("turn right in 500
   meters" ~50 s before the turn), a near-turn notice that also names the
   following turn, periodic "go on for x.x km" heads-up, and off-route /
-  back-on-route prompts.
+  back-on-route prompts. Off route, the chip and voice give the distance back
+  and a north-up compass arrow (e.g. "Back to route: 120 m ↖"); reminders only
+  repeat after meaningful progress, and rejoin uses a tighter threshold so the
+  state does not flap at the corridor edge.
 - **Turn beeps, too** – not many navigators do this: alongside the voice,
   gentle left/right beeps cue the next turn, quickening as it nears (never
   faster than every 2 s). Separate volume sliders for beeps and voice.
 - **Your own routes** – import GPX, TCX, KML… by sharing a file to the app,
   opening a downloaded file with Crazy Capy Randonneur ("Open with"), or via the
   in-app picker. Routes are stored on-device in a one-tap library; ride any of
-  them in reverse. Each route can be exported (share or save as GPX) or renamed.
+  them in reverse, with turn detection and left/right cues recomputed for the
+  reversed track (not just drawn backwards). Each route can be exported (share
+  or save as GPX) or renamed.
 - **RWGPS import** – paste a ridewithgps.com route URL/id or a user profile
   URL/id to import the route and its brevet controls (the dialog starts with a
   ready-to-use profile link, remembers the last URL you used, and can pick up a
@@ -239,6 +244,10 @@ ride, ride history and ride detail views are included.
 | --- | --- |
 | ![Sensors settings](docs/screenshots/2026-11-29-01-sensors.png) | ![Ride summary showing BLE HR, cadence and power](docs/screenshots/2026-11-29-02-ride-sensors.png) |
 
+| Off route, back-to-route distance + compass | Reverse ride next-turn cue |
+| --- | --- |
+| ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) |
+
 ## Getting started
 
 ### Prerequisites
@@ -317,8 +326,9 @@ export JAVA_HOME=$HOME/.local/opt/jdk-21.0.12+8
 ```
 
 Covers the pure-Kotlin core: GPX/TCX/KML parsing, track math, turn detection,
-guidance engine (advance notices, near-turn, go-straight, off/back-on-route,
-arrival), phrase generation and the route simulator. No device needed.
+guidance engine (advance notices, near-turn, go-straight, off/back-on-route
+hysteresis and return bearing, reverse-direction turn sequences, arrival),
+phrase generation and the route simulator. No device needed.
 
 ### 2. Instrumented tests (device/emulator)
 

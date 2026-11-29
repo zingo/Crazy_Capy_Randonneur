@@ -38,20 +38,24 @@ sealed class NavEvent {
     data class TurnPassed(val turn: Turn) : NavEvent()
     data class GoStraight(val distanceToTurnM: Double) : NavEvent()
 
-    /** Rider first left the route corridor; [distanceM] is how far off the route. */
+    /** Rider first left the route corridor; [distanceM] is how far off the route
+     *  and [bearingToRouteDeg] is the absolute bearing to the nearest point
+     *  (0 = north, 90 = east). */
     data class OffRoute(
         val lat: Double,
         val lon: Double,
         val snapped: Pair<Double, Double>,
         val distanceM: Double,
+        val bearingToRouteDeg: Double = 0.0,
     ) : NavEvent()
 
-    /** Periodic reminder (every N fixes) that the rider is still off the route. */
+    /** Meaningful-progress reminder that the rider is still off the route. */
     data class OffRouteStill(
         val lat: Double,
         val lon: Double,
         val snapped: Pair<Double, Double>,
         val distanceM: Double,
+        val bearingToRouteDeg: Double = 0.0,
     ) : NavEvent()
 
     data class BackOnRoute(val lat: Double, val lon: Double) : NavEvent()

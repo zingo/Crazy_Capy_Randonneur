@@ -177,24 +177,66 @@ class NavEngineTest {
     }
 
     @Test
-    fun offRouteReportsDistanceAndPeriodicReminders() {
+    fun offRouteReportsDistanceAndReturnBearing() {
         val e = NavEngine(track)
         val got = ArrayList<NavEvent>()
         e.addListener { got.add(it) }
-        e.offRouteRepeatEveryFixes = 3
 
         // Far off to the north-east.
         val far = track.points[0].let { TrackPoint(it.lat + 0.02, it.lon + 0.02) }
-        for (i in 0 until 7) e.update(far.lat, far.lon)
+        e.update(far.lat, far.lon)
 
-        val offs = got.filterIsInstance<NavEvent.OffRoute>()
-        val stills = got.filterIsInstance<NavEvent.OffRouteStill>()
-        assertEquals(1, offs.size)
-        assertTrue("expected a meaningful off-route distance", offs.first().distanceM >= 1500.0)
-        assertNotEquals(far.lat, offs.first().snapped.first, 1e-6)
-        // Every `offRouteRepeatEveryFixes` fixes while still off -> 2 reminders.
-        assertEquals(2, stills.size)
+        val off = got.filterIsInstance<NavEvent.OffRoute>().single()
+        assertTrue("expected a meaningful off-route distance", off.distanceM >= 1500.0)
+        assertNotEquals(far.lat, off.snapped.first, 1e-6)
+        assertTrue("return bearing should be a finite angle", off.bearingToRouteDeg.isFinite())
         assertTrue(e.isOffRoute)
+    }
+
+    @Test
+    fun stayingStillOffRouteDoesNotRepeatPrompts() {
+        val e = NavEngine(track)
+        val got = ArrayList<NavEvent>()
+        e.addListener { got.add(it) }
+
+        val far = track.points[0].let { TrackPoint(it.lat + 0.02, it.lon + 0.02) }
+        repeat(20) { e.update(far.lat, far.lon) }
+
+        assertEquals(1, got.filterIsInstance<NavEvent.OffRoute>().size)
+        assertTrue("no chatter while distance is unchanged", got.none { it is NavEvent.OffRouteStill })
+        assertTrue(e.isOffRoute)
+    }
+
+    @Test
+    fun offRoutePromptRearmsWhenMeaningfullyCloser() {
+        val e = NavEngine(track)
+        val got = ArrayList<NavEvent>()
+        e.addListener { got.add(it) }
+
+        e.update(53.02, 10.0) // ~2.2 km off
+        // Still off, but now only ~110 m away: meaningful progress, re-arm once.
+        repeat(4) { e.update(53.001, 10.0) }
+
+        assertEquals(1, got.filterIsInstance<NavEvent.OffRoute>().size)
+        assertEquals(1, got.filterIsInstance<NavEvent.OffRouteStill>().size)
+    }
+
+    @Test
+    fun offRouteHasHysteresisBeforeRejoining() {
+        val e = NavEngine(track)
+        val got = ArrayList<NavEvent>()
+        e.addListener { got.add(it) }
+
+        e.update(53.02, 10.0)
+        assertTrue(e.isOffRoute)
+        // Between the rejoin and departure thresholds: still off, no flap.
+        e.update(53.0003, 10.0)
+        assertTrue(e.isOffRoute)
+        assertTrue(got.none { it is NavEvent.BackOnRoute })
+        // Well inside the corridor: now back on route, exactly once.
+        e.update(53.00005, 10.0)
+        assertTrue(!e.isOffRoute)
+        assertEquals(1, got.filterIsInstance<NavEvent.BackOnRoute>().size)
     }
 
     @Test
@@ -237,6 +279,30 @@ class NavEngineTest {
         assertEquals(0.0, e.remainingM, 10.0)
         assertTrue(got.any { it is NavEvent.Arrived })
         assertTrue("expected maneuvers on the reversed route", got.any { it is NavEvent.TurnNear })
+    }
+
+    @Test
+    fun reverseComputesTurnsForReversedGeometry() {
+        val forward = TurnFinder.find(track)
+        val reversed = TurnFinder.find(track.reversed())
+
+        assertEquals(forward.size, reversed.size)
+        // The L-shape turns left heading out; the same corner is a right turn
+        // when ridden back toward the start.
+        assertTrue(forward.first().degrees < 0)
+        assertTrue(reversed.first().degrees > 0)
+        assertEquals(-forward.first().degrees, reversed.first().degrees, 0.01)
+        assertEquals(
+            track.lengthMeters - forward.first().distAlongM,
+            reversed.first().distAlongM,
+            0.01,
+        )
+        assertEquals(Maneuver.TURN_LEFT, maneuverFor(forward.first().degrees))
+        assertEquals(Maneuver.TURN_RIGHT, maneuverFor(reversed.first().degrees))
+
+        val e = NavEngine(track)
+        e.setReverse(true)
+        assertEquals(reversed.first(), e.peekNextTurn())
     }
 
     @Test
