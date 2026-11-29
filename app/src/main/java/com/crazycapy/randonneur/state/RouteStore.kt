@@ -209,6 +209,15 @@ object RouteStore {
         map["showGhostControls"]?.toBooleanStrictOrNull()?.let { RideStore.showGhostControls = it }
         map["rwgpsUrl"]?.takeIf { it.isNotBlank() }?.let { RideStore.rwgpsUrl = it }
         map["gpsIntervalSec"]?.toIntOrNull()?.takeIf { it in listOf(1, 3, 5) }?.let { RideStore.gpsIntervalSec = it }
+        map["hrRecordIntervalSec"]?.toIntOrNull()?.let {
+            RideStore.hrRecordIntervalSec = SensorRecording.sanitizeIntervalSec(it)
+        }
+        map["cadenceRecordIntervalSec"]?.toIntOrNull()?.let {
+            RideStore.cadenceRecordIntervalSec = SensorRecording.sanitizeIntervalSec(it)
+        }
+        map["powerRecordIntervalSec"]?.toIntOrNull()?.let {
+            RideStore.powerRecordIntervalSec = SensorRecording.sanitizeIntervalSec(it)
+        }
         map["hrDeviceAddress"]?.takeIf { it.isNotBlank() }?.let { RideStore.hrDeviceAddress = it }
         map["hrDeviceName"]?.takeIf { it.isNotBlank() }?.let { RideStore.hrDeviceName = it }
         map["hrAutoConnect"]?.toBooleanStrictOrNull()?.let { RideStore.hrAutoConnect = it }
@@ -244,6 +253,9 @@ object RouteStore {
             "showGhostControls=${RideStore.showGhostControls}",
             "rwgpsUrl=${RideStore.rwgpsUrl}",
             "gpsIntervalSec=${RideStore.gpsIntervalSec}",
+            "hrRecordIntervalSec=${RideStore.hrRecordIntervalSec}",
+            "cadenceRecordIntervalSec=${RideStore.cadenceRecordIntervalSec}",
+            "powerRecordIntervalSec=${RideStore.powerRecordIntervalSec}",
             "hrDeviceAddress=${RideStore.hrDeviceAddress.orEmpty()}",
             "hrDeviceName=${RideStore.hrDeviceName.orEmpty()}",
             "hrAutoConnect=${RideStore.hrAutoConnect}",

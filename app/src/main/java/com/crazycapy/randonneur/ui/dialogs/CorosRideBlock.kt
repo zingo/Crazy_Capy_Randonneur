@@ -42,6 +42,7 @@ import kotlin.math.roundToInt
 internal fun CorosRideBlock(
     context: Context,
     ride: RideHistory.SavedRide,
+    loadedSeries: List<RideHistory.SeriesPoint>? = null,
 ) {
     var enrichment by remember(ride.id) {
         mutableStateOf(RideHistory.loadEnrichment(context, ride.id))
@@ -51,7 +52,7 @@ internal fun CorosRideBlock(
     LaunchedEffect(sync?.completedAtMs) {
         enrichment = RideHistory.loadEnrichment(context, ride.id)
     }
-    val series = remember(ride.id) { RideHistory.loadSeries(context, ride.id) }
+    val series = loadedSeries ?: remember(ride.id) { RideHistory.loadSeries(context, ride.id) }
     val appHr = remember(series) { series.mapNotNull { it.hr } }
     val appCadence = remember(series) { series.mapNotNull { it.cadence } }
     val appPower = remember(series) { series.mapNotNull { it.powerWatts } }

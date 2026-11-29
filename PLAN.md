@@ -106,9 +106,9 @@ CrazyCapyRandonneur/
 
 - **Release:** `v0.2.0` (2026-10-11) — see the README [Releases](README.md#releases)
   section. `versionName = "0.2.0"`, `minSdk = 33` (Android 13+).
-- **M1–M4 done & verified**, M5 polish largely shipped. 316 unit tests +
-  instrumented ghost-ride tests pass on Capy15 (Android 15 AVD) via
-  `./gradlew :app:connectedDebugAndroidTest`.
+- **M1–M4 done & verified**, M5 polish largely shipped. 344 unit tests +
+  instrumented ghost-ride/sensor-settings tests pass on Capy15 (Android 15 AVD)
+  via `./gradlew :app:connectedDebugAndroidTest`.
 - Shipped: TrainingHud → compact 3×2 top-left HUD (speed | covered | elapsed /
   avg | left | tap-to-cycle ETA/left/total) with a north-up next-turn junction preview
   (real MapLibre snapshot zoomed to the route-ahead, matching the main map's
@@ -308,6 +308,16 @@ CrazyCapyRandonneur/
   add `SET_CADENCE` and `SET_POWER`. Emulator/T20 checks cover
   UI/permission/scan/cancel, Bluetooth off→on reconnect attempts and
   debug-driven HUD/history; real GATT still needs a physical sensor.
+- **High-rate sensor recording**: independent HR/cadence/power intervals
+  (1/2/5/10 s, default 2 s) are persisted in Settings → Sensors. A single
+  recorder on the existing one-second service tick writes due channels to a
+  compact `ride-<id>.sensors.csv` sidecar (`time_ms,hr,cadence,power`), skipping
+  unchanged values and stopping on pause/auto-pause/finish; the in-progress log
+  is atomically promoted on finish/recovery. GPX/TCX remain position-based and
+  unchanged, while ride detail plots the sidecar HR series and shows the sensor
+  sample count. Rides recorded before the sidecar still open normally (empty
+  sensor series). The same pass fixed ride-point timestamps, which previously
+  used elapsed-realtime and produced 1970 GPX times.
 - **Battery/power regression pass**: reconnect retries are now gated by the pure
   `SensorAutoConnectPolicy.retryAllowed` (foreground app or active ride, plus
   Bluetooth on and permission granted), so backgrounded non-riding sessions and

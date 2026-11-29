@@ -72,6 +72,7 @@ import com.crazycapy.randonneur.coros.CorosRegion
 import com.crazycapy.randonneur.coros.CorosStatus
 import com.crazycapy.randonneur.radar.RadarClient
 import com.crazycapy.randonneur.state.RouteStore
+import com.crazycapy.randonneur.state.SensorRecording
 import com.crazycapy.randonneur.voice.SpeechMarkerGenerator
 import kotlin.math.roundToInt
 
@@ -306,6 +307,38 @@ private fun SensorSettings(
     cyclingActions: SensorActions,
 ) {
     SettingsPage {
+        SettingsSection(
+            title = "Recording intervals",
+            subtitle = "High-rate sensor sidecar, independent of the GPS rate · one shared service tick · default 2 s",
+        ) {
+            RecordIntervalChoices(
+                title = "Heart rate",
+                subtitle = "Write the latest bpm every…",
+                selected = RideStore.hrRecordIntervalSec,
+                onSelect = {
+                    RideStore.hrRecordIntervalSec = it
+                    RouteStore.saveSettings(context)
+                },
+            )
+            RecordIntervalChoices(
+                title = "Cadence",
+                subtitle = "Write the latest rpm every…",
+                selected = RideStore.cadenceRecordIntervalSec,
+                onSelect = {
+                    RideStore.cadenceRecordIntervalSec = it
+                    RouteStore.saveSettings(context)
+                },
+            )
+            RecordIntervalChoices(
+                title = "Power",
+                subtitle = "Write the latest watts every…",
+                selected = RideStore.powerRecordIntervalSec,
+                onSelect = {
+                    RideStore.powerRecordIntervalSec = it
+                    RouteStore.saveSettings(context)
+                },
+            )
+        }
         SettingsSection(
             title = "Sensors",
             subtitle = "Bluetooth heart rate, cadence and power",
@@ -726,6 +759,22 @@ private fun SettingChoices(
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         SettingLabel(title, subtitle)
         Row(content = choices)
+    }
+}
+
+@Composable
+private fun RecordIntervalChoices(
+    title: String,
+    subtitle: String,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    SettingChoices(title = title, subtitle = subtitle) {
+        SensorRecording.INTERVALS_SEC.forEach { sec ->
+            TextButton(onClick = { onSelect(sec) }) {
+                Text(if (selected == sec) "$sec s ✓" else "$sec s")
+            }
+        }
     }
 }
 
