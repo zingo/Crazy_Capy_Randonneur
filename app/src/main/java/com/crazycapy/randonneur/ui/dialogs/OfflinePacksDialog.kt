@@ -63,7 +63,7 @@ internal fun OfflinePacksDialog(
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     var pruneNotice by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(OfflinePrune.revision) {
         pruneNotice = OfflinePrune.takeNotice()
     }
 

@@ -16,7 +16,6 @@ object OfflinePackCoverage {
 
     fun calculate(
         packs: List<OfflinePackInfo>,
-        routeId: String,
         trackHash: String,
         strategy: OfflineDetailStrategy,
         tuning: OfflineTuning,
@@ -29,8 +28,7 @@ object OfflinePackCoverage {
         val total = segmentCount * themes.size
         val present = packs.asSequence()
             .filter { pack ->
-                (pack.routeId == routeId || pack.trackHash == trackHash) &&
-                    pack.trackHash == trackHash &&
+                pack.trackHash == trackHash &&
                     pack.strategy == strategy &&
                     pack.tuning.signature == tuning.signature &&
                     pack.status == OfflinePackStatus.COMPLETE &&

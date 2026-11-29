@@ -108,10 +108,9 @@ internal fun PrepareRouteDialog(
     val expectedSegments = remember(track, strategy, tuning.signature) {
         OfflineSegments.regionSpecs(track, strategy, tuning).size
     }
-    val coverage = remember(allPacks, routeId, trackHash, strategy, tuning.signature, targetThemes, expectedSegments) {
+    val coverage = remember(allPacks, trackHash, strategy, tuning.signature, targetThemes, expectedSegments) {
         OfflinePackCoverage.calculate(
             allPacks.orEmpty(),
-            routeId,
             trackHash,
             strategy,
             tuning,
