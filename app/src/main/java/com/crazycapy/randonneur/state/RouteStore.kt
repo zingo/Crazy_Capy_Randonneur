@@ -211,8 +211,10 @@ object RouteStore {
         map["gpsIntervalSec"]?.toIntOrNull()?.takeIf { it in listOf(1, 3, 5) }?.let { RideStore.gpsIntervalSec = it }
         map["hrDeviceAddress"]?.takeIf { it.isNotBlank() }?.let { RideStore.hrDeviceAddress = it }
         map["hrDeviceName"]?.takeIf { it.isNotBlank() }?.let { RideStore.hrDeviceName = it }
+        map["hrAutoConnect"]?.toBooleanStrictOrNull()?.let { RideStore.hrAutoConnect = it }
         map["cyclingDeviceAddress"]?.takeIf { it.isNotBlank() }?.let { RideStore.cyclingDeviceAddress = it }
         map["cyclingDeviceName"]?.takeIf { it.isNotBlank() }?.let { RideStore.cyclingDeviceName = it }
+        map["cyclingAutoConnect"]?.toBooleanStrictOrNull()?.let { RideStore.cyclingAutoConnect = it }
         map["corosRegion"]?.let { RideStore.corosRegion = CorosRegion.fromName(it) }
     }
 
@@ -244,8 +246,10 @@ object RouteStore {
             "gpsIntervalSec=${RideStore.gpsIntervalSec}",
             "hrDeviceAddress=${RideStore.hrDeviceAddress.orEmpty()}",
             "hrDeviceName=${RideStore.hrDeviceName.orEmpty()}",
+            "hrAutoConnect=${RideStore.hrAutoConnect}",
             "cyclingDeviceAddress=${RideStore.cyclingDeviceAddress.orEmpty()}",
             "cyclingDeviceName=${RideStore.cyclingDeviceName.orEmpty()}",
+            "cyclingAutoConnect=${RideStore.cyclingAutoConnect}",
             "corosRegion=${RideStore.corosRegion.name}",
         )
         runCatching { settingsFile(context).writeText(lines.joinToString("\n")) }

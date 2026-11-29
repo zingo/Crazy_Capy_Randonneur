@@ -21,6 +21,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.crazycapy.randonneur.ble.BleCyclingProvider
 import com.crazycapy.randonneur.ble.BleHrProvider
+import com.crazycapy.randonneur.ble.BleSensorAutoConnect
 import com.crazycapy.randonneur.cache.OfflinePrune
 import com.crazycapy.randonneur.cache.PrepareRecovery
 import com.crazycapy.randonneur.coros.CorosController
@@ -43,6 +44,8 @@ class MainActivity : ComponentActivity() {
         CorosController.init(appContext)
         BleHrProvider.init(appContext)
         BleCyclingProvider.init(appContext)
+        BleSensorAutoConnect.init(appContext)
+        BleSensorAutoConnect.reconnectSaved(appContext)
         OfflinePrune.pruneAtStartup(appContext)
         if (PrepareRecovery.load(appContext) != null) {
             if (PrepareRecoveryWork.workerRunning) {
@@ -93,6 +96,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        BleSensorAutoConnect.reconnectSaved(this)
         RadarClient.refreshAvailability(this)
         RadarClient.restoreOverlay()
     }

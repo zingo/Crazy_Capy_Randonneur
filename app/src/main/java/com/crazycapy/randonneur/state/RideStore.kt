@@ -212,6 +212,9 @@ object RideStore {
     var hrDeviceAddress: String? by mutableStateOf(null)
     var hrDeviceName: String? by mutableStateOf(null)
 
+    /** Reconnect the saved strap on app/ride start until the rider disconnects. */
+    var hrAutoConnect: Boolean by mutableStateOf(true)
+
     var cadenceRpm: Int? by mutableStateOf(null)
     var cadenceSource: SensorSource? by mutableStateOf(null)
     var powerWatts: Int? by mutableStateOf(null)
@@ -219,6 +222,9 @@ object RideStore {
 
     var cyclingDeviceAddress: String? by mutableStateOf(null)
     var cyclingDeviceName: String? by mutableStateOf(null)
+
+    /** Reconnect the saved cycling sensor on app/ride start until the rider disconnects. */
+    var cyclingAutoConnect: Boolean by mutableStateOf(true)
 
     fun applyCadence(value: Int?, source: SensorSource?) {
         applyReading(value, source, cadenceSource) { v, s ->

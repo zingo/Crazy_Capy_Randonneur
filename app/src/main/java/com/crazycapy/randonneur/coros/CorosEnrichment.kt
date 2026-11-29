@@ -220,6 +220,8 @@ object CorosMerge {
         appElevationGainM: Double?,
         appCalories: Double?,
         enrichment: CorosEnrichment?,
+        appCadence: List<Int> = emptyList(),
+        appPowerW: List<Int> = emptyList(),
     ): RideMetrics {
         val coros = enrichment
         val appHrValues = appHr.filter { it > 0 }
@@ -233,13 +235,33 @@ object CorosMerge {
         } else {
             coros?.maxHr?.let { MergedValue(it, MetricSource.COROS) }
         }
+        val avgCadence = if (appCadence.isNotEmpty()) {
+            MergedValue(appCadence.average().roundToInt(), MetricSource.APP)
+        } else {
+            coros?.avgCadence?.let { MergedValue(it, MetricSource.COROS) }
+        }
+        val maxCadence = if (appCadence.isNotEmpty()) {
+            MergedValue(appCadence.max(), MetricSource.APP)
+        } else {
+            coros?.maxCadence?.let { MergedValue(it, MetricSource.COROS) }
+        }
+        val avgPowerW = if (appPowerW.isNotEmpty()) {
+            MergedValue(appPowerW.average().roundToInt(), MetricSource.APP)
+        } else {
+            coros?.avgPowerW?.let { MergedValue(it, MetricSource.COROS) }
+        }
+        val maxPowerW = if (appPowerW.isNotEmpty()) {
+            MergedValue(appPowerW.max(), MetricSource.APP)
+        } else {
+            coros?.maxPowerW?.let { MergedValue(it, MetricSource.COROS) }
+        }
         return RideMetrics(
             avgHr = avgHr,
             maxHr = maxHr,
-            avgCadence = coros?.avgCadence?.let { MergedValue(it, MetricSource.COROS) },
-            maxCadence = coros?.maxCadence?.let { MergedValue(it, MetricSource.COROS) },
-            avgPowerW = coros?.avgPowerW?.let { MergedValue(it, MetricSource.COROS) },
-            maxPowerW = coros?.maxPowerW?.let { MergedValue(it, MetricSource.COROS) },
+            avgCadence = avgCadence,
+            maxCadence = maxCadence,
+            avgPowerW = avgPowerW,
+            maxPowerW = maxPowerW,
             trainingLoad = coros?.trainingLoad?.let { MergedValue(it, MetricSource.COROS) },
             aerobicTrainingEffect = coros?.aerobicTrainingEffect
                 ?.let { MergedValue(it, MetricSource.COROS) },

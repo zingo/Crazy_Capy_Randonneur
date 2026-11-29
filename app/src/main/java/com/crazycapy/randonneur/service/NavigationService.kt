@@ -57,6 +57,7 @@ import com.crazycapy.randonneur.KMH_TO_MS
 import com.crazycapy.randonneur.R
 import com.crazycapy.randonneur.ble.BleCyclingProvider
 import com.crazycapy.randonneur.ble.BleHrProvider
+import com.crazycapy.randonneur.ble.BleSensorAutoConnect
 import com.crazycapy.randonneur.ble.HrProvider
 import com.crazycapy.randonneur.gpx.Track
 import com.crazycapy.randonneur.nav.Geo
@@ -176,6 +177,7 @@ class NavigationService : Service() {
         createChannel()
         BleHrProvider.init(applicationContext)
         BleCyclingProvider.init(applicationContext)
+        BleSensorAutoConnect.init(applicationContext)
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         tts = TextToSpeech(applicationContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
@@ -257,8 +259,7 @@ class NavigationService : Service() {
         RideStore.cadenceSource = null
         RideStore.powerWatts = null
         RideStore.powerSource = null
-        BleHrProvider.reconnectSaved(RideStore.hrDeviceAddress, RideStore.hrDeviceName)
-        BleCyclingProvider.reconnectSaved(RideStore.cyclingDeviceAddress, RideStore.cyclingDeviceName)
+        BleSensorAutoConnect.reconnectSaved(this)
         RideStore.nextPoiName = null
         RideStore.nextPoiM = null
         RideStore.nextPoiIndex = null

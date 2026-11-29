@@ -77,6 +77,23 @@ class CorosMergeTest {
     }
 
     @Test
+    fun appCadenceAndPowerWinOverCoros() {
+        val merged = CorosMerge.merge(
+            appHr = listOf(100, 120),
+            appElevationGainM = null,
+            appCalories = null,
+            enrichment = coros,
+            appCadence = listOf(80, 90),
+            appPowerW = listOf(200, 260),
+        )
+
+        assertEquals(MergedValue(85, MetricSource.APP), merged.avgCadence)
+        assertEquals(MergedValue(90, MetricSource.APP), merged.maxCadence)
+        assertEquals(MergedValue(230, MetricSource.APP), merged.avgPowerW)
+        assertEquals(MergedValue(260, MetricSource.APP), merged.maxPowerW)
+    }
+
+    @Test
     fun noEnrichmentLeavesCorosOnlyFieldsEmpty() {
         val merged = CorosMerge.merge(listOf(100, 120), null, null, null)
 

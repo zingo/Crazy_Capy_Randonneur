@@ -213,7 +213,16 @@ abstract class BleSensorProvider(
             setAutoReconnect(true)
             return
         }
+        if (autoReconnect && desiredAddress == address && bluetoothGatt != null) return
         connect(address, name)
+    }
+
+    fun isBluetoothEnabled(): Boolean = manager?.adapter?.isEnabled == true
+
+    fun isLinkActiveFor(address: String?): Boolean {
+        if (address.isNullOrBlank()) return false
+        if (connected && bluetoothGatt?.device?.address == address) return true
+        return autoReconnect && desiredAddress == address && bluetoothGatt != null
     }
 
     fun shutdown() {
