@@ -41,7 +41,6 @@ class OfflinePackCoverageTest {
     private fun coverage(packs: List<OfflinePackInfo>, themes: Set<String> = setOf("dark")) =
         OfflinePackCoverage.calculate(
             packs,
-            routeId = "route-a",
             trackHash = "hash",
             strategy = OfflineDetailStrategy.STANDARD,
             tuning = OfflineTuning.DEFAULT,
