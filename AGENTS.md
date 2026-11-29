@@ -5,7 +5,8 @@ Guidance for AI coding agents working in this repository.
 ## Project
 
 Crazy Capy Randonneur — open-source, voice-first, battery-extreme GPS bike
-navigator for Android 13+ (API 33). No Play Services, no accounts, no cloud.
+navigator for Android 13+ (API 33). No Play Services, no accounts required, no
+telemetry; routes/rides stay on-device (optional read-only COROS uses network).
 
 - App package / namespace: `com.crazycapy.randonneur`
 - `minSdk = 33`, `targetSdk = compileSdk = 35`
