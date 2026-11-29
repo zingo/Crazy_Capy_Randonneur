@@ -49,23 +49,28 @@ your ears do the navigating — no accounts, no cloud, no ads.
   intact; legacy name-keyed packs are matched by geometry and migrated on the
   next prepare. Turn/overview previews are invalidated when the route changes.
   **Settings → Offline map packs** groups a route's segments into one entry with
-  the segment count, summed size, strategy, theme/style, tuning, date and status,
-  shows the total vs cap, and can delete a route's segments or all packs. A
-  route still in the library also gets **Refresh**, which deletes that group and
-  starts a fresh prepare within the storage cap; a missing route shows **Route
-  not found**, and metadata-less regions are labelled **Legacy / unknown** with
-  their fallback name and can only be deleted. **Also prepare the other map
+  the segment count, summed size, strategy, theme, tuning, last-prepared date and
+  status, shows the total vs cap as a percentage, and can delete a route's
+  segments, expired packs or all packs after a confirmation. A route still in
+  the library also gets **Refresh**, which deletes that group and starts a fresh
+  prepare within the storage cap; a missing route shows **Route not found**, and
+  metadata-less regions are labelled **Legacy / unknown** with their fallback
+  name and can only be deleted. Changing a route's geometry replaces all of its
+  old packs for the same strategy on the next prepare, so duplicates do not
+  accumulate. **Also prepare the other map
   theme** (dialog, remembered; **Settings → Offline map theme** sets the default
   Off/Always/Ask) downloads dark and light as separate regions so the map keeps
   rendering offline after switching theme. The prepare dialog also shows an
   estimated pack-size range (~low–high MB, still an estimate), segment and theme
-  count, and the active tuning; a configurable **Offline storage cap** (MB, 0 = unlimited) checks total minus reclaimable bytes from
+  count, the active tuning, and whether the current choice is **Already ready
+  offline** or only **partially cached** with the segment count; a configurable **Offline storage cap** (MB, 0 = unlimited) checks total minus reclaimable bytes from
   this route's replaced segments plus the estimate, so re-preparing does not
   block on space it will free, and an over-cap warning reports both the used and
   reclaimable amounts without deleting packs. **Offline pack expiry** (days,
   0 = never) flags old packs in the manager with a **Delete expired** action;
   **Auto-delete expired offline packs** (default off) prunes expired groups once
-  at app start and reports the count in the manager. Preparation state is
+  at app start and reports the count once in the manager; the setting says it
+  removes them without asking. Preparation state is
   persisted: if Android kills the app mid-prepare, a unique WorkManager job
   resumes the same route, strategy and theme choice when the network returns
   (and on the next launch), skipping completed segments and cached previews. In a controlled benchmark,
@@ -259,6 +264,10 @@ ride, ride history and ride detail views are included.
 | COROS scheduled-workout guidance (debug fixture) | COROS matched-ride block (injected sidecar) |
 | --- | --- |
 | ![COROS screen showing today's scheduled workout and Open COROS app](docs/screenshots/2026-11-29-05-coros-schedule.png) | ![Ride summary separated into app/COROS fields with match and overlap](docs/screenshots/2026-11-29-06-coros-ride-sync.png) |
+
+| Offline pack manager with real route pack | Prepare offline, already cached |
+| --- | --- |
+| ![Grouped offline pack showing strategy, theme, tuning, size, cap and last-prepared date](docs/screenshots/2026-11-29-07-offline-packs.png) | ![Prepare dialog showing estimate, tuning and an already-ready 3/3 segment status](docs/screenshots/2026-11-29-08-prepare-offline.png) |
 
 ## Getting started
 

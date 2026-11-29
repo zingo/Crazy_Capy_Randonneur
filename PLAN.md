@@ -260,6 +260,18 @@ CrazyCapyRouting/
   tuning and style within the cap without duplicates), and shows **Route not
   found** otherwise. Tuning/signature, grouping and refresh/reclaim decisions
   are pure Kotlin with unit tests.
+- **Offline pack polish**: the manager now labels theme/strategy/tuning and the
+  last-prepared date, shows cap use as a percentage, and asks for confirmation
+  before deleting a group, expired packs or everything. Auto-prune notices are
+  consumed once instead of lingering. The prepare dialog reports whether the
+  chosen strategy/theme is already ready or only partially cached, persists a
+  strategy/theme change even without starting, and labels cancel according to
+  whether it removes partial map tiles or only stops previews. A route whose
+  geometry changed now marks its old packs for the same strategy stale even
+  when the new specs already match other packs, so re-prepares no longer leave
+  duplicate geometry groups. Changed-tuning replacement was verified on the
+  T20Mini with the real Ystad route (3 old segments replaced by 2 new ones);
+  dedupe and coverage decisions are pure Kotlin with unit tests.
 - **BLE heart rate**: the `ble` package now has a real standard Heart Rate
   Service client (`0x180D` / measurement `0x2A37`, notifications), a pure
   flags/8–16-bit parser, scan filtering by service, device picker with runtime

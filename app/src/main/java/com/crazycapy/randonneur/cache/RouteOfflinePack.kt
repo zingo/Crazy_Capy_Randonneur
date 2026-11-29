@@ -451,8 +451,14 @@ object RouteOfflinePack {
             val meta = OfflinePackMetadata.parse(offlineRegion.metadata)
             meta == null || (meta.trackHash == trackHash && meta.style == style && meta.strategy == strategy)
         }
+        val staleGeometry = OfflinePackDedupe.staleForReplacement(
+            regions.mapNotNull { OfflinePackIdentity.of(infoFor(it, null)) },
+            routeId,
+            trackHash,
+            strategy,
+        )
         if (candidates.isEmpty()) {
-            onResult(ExistingPlan(specs, 0L, emptySet(), 0))
+            onResult(ExistingPlan(specs, 0L, staleGeometry, 0))
             return
         }
         val remaining = AtomicInteger(candidates.size)
@@ -473,7 +479,7 @@ object RouteOfflinePack {
                     missing.add(spec)
                 }
             }
-            val stale = checks.map { it.region.id }.filter { it !in used }.toSet()
+            val stale = (checks.map { it.region.id }.filter { it !in used } + staleGeometry).toSet()
             onResult(ExistingPlan(missing, bytes, stale, specs.size - missing.size))
         }
         for (offlineRegion in candidates) {
