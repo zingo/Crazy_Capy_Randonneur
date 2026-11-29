@@ -338,7 +338,9 @@ fix pipeline and asserts arrival with turn announcements.
   simulated rider so you can watch the heading arrow move, and the camera only
   recentres when you drift ~30% from the screen centre. Speed it up/down, flip
   direction, or resume a stopped ride from the banner.
-- **Settings**: the gear icon (bottom-right) opens ride options: toggle the
+- **Settings**: the gear icon (bottom-right) opens a full-screen tabbed screen
+  (**Ride**, **Sensors**, **Connections**, **Maps & storage**, **Debug &
+  About**) with close and system-back support. Ride options toggle the
   next-turn popup, the per-second notification (battery savers) and audio
   ducking; set the **turn-beep** and **navigation-voice** volumes (0 = off);
   toggle the **Prepare routes offline** prompt; manage downloaded offline map
