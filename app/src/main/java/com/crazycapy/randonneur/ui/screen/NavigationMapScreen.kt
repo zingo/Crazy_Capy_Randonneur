@@ -566,7 +566,7 @@ internal fun NavigationMapScreen(
                 RadarStatusBar(Modifier.padding(top = 6.dp))
             }
             if (RideStore.active && RideStore.offRouteActive && !RideStore.offRouteAcknowledged) {
-                OffRouteAck(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
+                OffRouteAck(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp))
             }
             MapScaleBar(map, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
             MapCompass(

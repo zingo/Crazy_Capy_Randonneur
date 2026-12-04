@@ -265,6 +265,7 @@ class NavigationService : Service() {
         RideStore.nextPoiIndex = null
         RideStore.offRouteActive = false
         RideStore.offRouteM = 0.0
+        RideStore.offRouteBearingDeg = 0.0
         RideStore.offRouteAcknowledged = false
         RideStore.nextTurnDegrees = null
         RideStore.nextTurnM = null
@@ -413,6 +414,10 @@ class NavigationService : Service() {
         engine!!.setReverse(newReverse)
         val restartFrom = if (newReverse) t.lengthMeters - alongOriginal else alongOriginal
         engine!!.seedAlong(restartFrom)
+        RideStore.offRouteActive = false
+        RideStore.offRouteM = 0.0
+        RideStore.offRouteBearingDeg = 0.0
+        RideStore.offRouteAcknowledged = false
         refreshPoiTracker()
         if (RideStore.mode == RideMode.GHOST) {
             restartGhostSim(restartFrom)
@@ -628,7 +633,7 @@ class NavigationService : Service() {
             appendTracePoints()
             val saved = RideHistory.finalizeRide(this, startWallMs, RideStore.elapsedSec, RideStore.riddenM, RideStore.maxSpeedKmh, RideStore.totalElapsedSec)
             RideStore.lastRideSummary = saved
-            if (saved != null && CorosController.isConnected()) {
+            if (saved != null && CorosController.canAutoSync()) {
                 CorosController.syncRide(this, saved)
             }
         } else {
@@ -806,6 +811,7 @@ class NavigationService : Service() {
             is NavEvent.OffRoute -> {
                 RideStore.offRouteActive = true
                 RideStore.offRouteM = event.distanceM
+                RideStore.offRouteBearingDeg = event.bearingToRouteDeg
                 RideStore.offRouteAcknowledged = false
                 spokenText(event)?.let { speak(it) }
                 updateNotification(notifSummary())
@@ -813,11 +819,13 @@ class NavigationService : Service() {
             is NavEvent.OffRouteStill -> {
                 if (RideStore.offRouteAcknowledged) return
                 RideStore.offRouteM = event.distanceM
+                RideStore.offRouteBearingDeg = event.bearingToRouteDeg
                 spokenText(event)?.let { speak(it) }
             }
             is NavEvent.BackOnRoute -> {
                 RideStore.offRouteActive = false
                 RideStore.offRouteM = 0.0
+                RideStore.offRouteBearingDeg = 0.0
                 RideStore.offRouteAcknowledged = false
                 spokenText(event)?.let { speak(it) }
                 updateNotification(notifSummary())
@@ -1102,6 +1110,7 @@ class NavigationService : Service() {
         RideStore.powerSource = null
         RideStore.offRouteActive = false
         RideStore.offRouteM = 0.0
+        RideStore.offRouteBearingDeg = 0.0
         RideStore.offRouteAcknowledged = false
         RideStore.nextTurnDegrees = null
         RideStore.nextTurnM = null

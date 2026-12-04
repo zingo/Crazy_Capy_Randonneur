@@ -97,7 +97,7 @@ CrazyCapyRouting/
 
 - **Release:** `v0.2.0` (2026-10-11) — see the README [Releases](README.md#releases)
   section. `versionName = "0.2.0"`, `minSdk = 33` (Android 13+).
-- **M1–M4 done & verified**, M5 polish largely shipped. 264 unit tests +
+- **M1–M4 done & verified**, M5 polish largely shipped. 316 unit tests +
   instrumented ghost-ride tests pass on Capy15 (Android 15 AVD) via
   `./gradlew :app:connectedDebugAndroidTest`.
 - Shipped: TrainingHud → compact 3×2 top-left HUD (speed | covered | elapsed /
@@ -138,10 +138,12 @@ CrazyCapyRouting/
   (`users/<id>/routes.json`) lists public routes to pick from; both are exposed
   in the Routes dialog ("RWGPS"), no account or premium required.
 - Turn guidance: speed-aware advance + near-turn notices that also announce the
-  following turn, "go on for x.x km" heads-up, off-route / back-on-route prompts,
-  and gentle **turn beeps** that shorten as the turn nears (relaxed 2 s minimum
+  following turn, "go on for x.x km" heads-up, off-route / back-on-route prompts
+  with a north-up distance+compass return cue, hysteresis on rejoin, and
+  meaningful-progress reminder re-arming, and gentle **turn beeps** that shorten as the turn nears (relaxed 2 s minimum
   interval, 150 m window; decoupled from the popup via a `turnActive` flag;
-  volume slider, 0 = off).
+  volume slider, 0 = off). Reverse direction is computed on the reversed
+  track, so turn order, distances and left/right cues flip with the ride.
 - Settings: toggles for next-turn popup, per-second live notification, and audio
   ducking; separate **turn-beep** and **navigation-voice** volume sliders;
   saved-routes manager; ghost-ride launcher; about + open-source licenses.
@@ -298,8 +300,8 @@ CrazyCapyRouting/
   authorize redirect, token exchange/refresh, a JSON/SSE MCP client and an
   AES-GCM Android Keystore token store. Settings gets Auto/EU/US/CN,
   Connect/Cancel/Disconnect/Open-login and a read-only dashboard (activities
-  last 14 days, HRV, recovery, planned workouts) with Refresh, loading/empty/
-  error states and last-sync time. A post-ride **Latest activity** section
+  last 14 days, HRV, recovery, today's/next planned workout) with Refresh,
+  loading/empty/error states and last-sync time. A post-ride **Latest activity** section
   picks the newest completed record, fetches detail + lap data and shows
   duration/distance, avg/max HR and cadence, power, training load/effect and a
   compact lap summary; a connected account refreshes it once after a ride
@@ -320,9 +322,10 @@ CrazyCapyRouting/
 - Real-ride tuning on the physical phone: beep/nav volumes, turn-window timing,
   pre-cache feedback.
 - Edge cases: import a malformed GPX, empty route, repeated rides after reset.
-- COROS follow-up: workout-start guidance and authenticated dashboard/latest-
-  activity verification on a real account (the integration stays post-ride and
-  read-only).
+- COROS follow-up: authenticated dashboard/latest-activity verification on a
+  real account; scheduled-workout guidance now shows today's/next workout with
+  an Open COROS app action, but the integration stays post-ride and read-only
+  and never starts a workout remotely.
 
 ## Verification
 

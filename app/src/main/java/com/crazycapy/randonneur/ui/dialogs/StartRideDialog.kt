@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.crazycapy.randonneur.coros.CorosController
 import com.crazycapy.randonneur.state.RideMode
 import com.crazycapy.randonneur.state.RideStore
 import com.crazycapy.randonneur.state.RouteStore
@@ -63,6 +64,20 @@ internal fun StartRideDialog(
                         modifier = Modifier.align(Alignment.Start),
                         style = MaterialTheme.typography.bodySmall,
                     )
+                }
+                CorosController.todayWorkout()?.let { workout ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "COROS today: " + (workout.title ?: "scheduled workout"),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "Start it on your watch. The COROS app has the details.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    TextButton(onClick = { CorosController.openCorosApp(context) }) {
+                        Text("Open COROS app")
+                    }
                 }
                 if (mode == RideMode.GHOST) {
                     Spacer(Modifier.height(8.dp))

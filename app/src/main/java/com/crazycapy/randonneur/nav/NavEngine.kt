@@ -14,9 +14,9 @@
  *
  *  ┌─ OffRoute ─────────────────────────────────────┐
  *  │  last fix was off the polyline                  │
- *  │  → emits OffRoute( distance )                   │
- *  │  → periodic OffRouteStill while still off       │
- *  │  → BackOnRoute when rider returns to polyline   │
+ *  │  → emits OffRoute( distance, return bearing )   │
+ *  │  → OffRouteStill only after meaningful progress │
+ *  │  → BackOnRoute at a tighter rejoin threshold    │
  *  └──────────────────────────────────────────────────┘
  *
  * Pure Kotlin, no Android deps, fully unit-testable.
@@ -61,14 +61,15 @@ class NavEngine(initialTrack: Track? = null) {
     private var nowAnnouncedTurns = HashSet<Int>()
     private var arrived = false
     private var offRoute = false
-    private var offRouteUpdateCount = 0
+    private val offRouteTracker = OffRouteTracker()
     private var lastGoStraightAtM = 0.0
 
     /** Distance beyond which we consider ourselves off the route. */
     var offRouteThresholdM = 45.0
 
-    /** Every N fixes while off the route, emit an [NavEvent.OffRouteStill] reminder. */
-    var offRouteRepeatEveryFixes = 8
+    /** Tighter distance within which we consider ourselves back on the route.
+     *  Must be below [offRouteThresholdM] so the boundary does not chatter. */
+    var backOnRouteThresholdM = 25.0
 
     /** Time-based advance notices (seconds before the turn), speed dependent. */
     var approachLeadSeconds = listOf(50, 20)
@@ -126,7 +127,7 @@ class NavEngine(initialTrack: Track? = null) {
         this.lastGoStraightAtM = -goStraightEveryM
         this.arrived = false
         this.offRoute = false
-        this.offRouteUpdateCount = 0
+        this.offRouteTracker.reset()
     }
 
     fun addListener(listener: (NavEvent) -> Unit) {
@@ -139,26 +140,28 @@ class NavEngine(initialTrack: Track? = null) {
         if (track.points.size < 2) return
 
         val snap = snapToRoute(track, lat, lon)
-        val offTrack = snap.distM > offRouteThresholdM
+        val leaving = snap.distM > offRouteThresholdM
+        val stillOut = snap.distM > backOnRouteThresholdM
+        val offTrack = if (offRoute) stillOut else leaving
 
         if (offTrack) {
-            if (!offRoute) {
-                offRoute = true
-                offRouteUpdateCount = 0
-                listeners.forEach { it(NavEvent.OffRoute(lat, lon, snap.nearest, snap.distM)) }
-            } else {
-                offRouteUpdateCount++
-                if (offRouteUpdateCount >= offRouteRepeatEveryFixes) {
-                    offRouteUpdateCount = 0
-                    listeners.forEach { it(NavEvent.OffRouteStill(lat, lon, snap.nearest, snap.distM)) }
+            offRoute = true
+            val prompt = offRouteTracker.onOffRouteFix(snap.distM)
+            if (prompt != OffRoutePrompt.NONE) {
+                val bearingToRoute = Geo.bearingDegrees(lat, lon, snap.nearest.first, snap.nearest.second)
+                val event = if (prompt == OffRoutePrompt.FIRST) {
+                    NavEvent.OffRoute(lat, lon, snap.nearest, snap.distM, bearingToRoute)
+                } else {
+                    NavEvent.OffRouteStill(lat, lon, snap.nearest, snap.distM, bearingToRoute)
                 }
+                listeners.forEach { it(event) }
             }
             return
         }
 
         if (offRoute) {
             offRoute = false
-            offRouteUpdateCount = 0
+            offRouteTracker.onBackOnRoute()
             listeners.forEach { it(NavEvent.BackOnRoute(lat, lon)) }
         }
 
@@ -261,7 +264,7 @@ class NavEngine(initialTrack: Track? = null) {
         lastGoStraightAtM = d
         arrived = false
         offRoute = false
-        offRouteUpdateCount = 0
+        offRouteTracker.reset()
     }
 
     fun peekNextTurn(): Turn? {
@@ -321,7 +324,12 @@ class NavEngine(initialTrack: Track? = null) {
     val isOffRoute: Boolean
         get() = offRoute
 
-    private class SnapResult(val seg: Int, val alongM: Double, val distM: Double, val nearest: Pair<Double, Double>)
+    private class SnapResult(
+        val seg: Int,
+        val alongM: Double,
+        val distM: Double,
+        val nearest: Pair<Double, Double>,
+    )
 
     private fun snapToRoute(track: Track, lat: Double, lon: Double): SnapResult {
         val n = track.points.size

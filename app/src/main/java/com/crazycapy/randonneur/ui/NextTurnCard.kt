@@ -58,6 +58,7 @@ import com.crazycapy.randonneur.cache.RouteCache
 import com.crazycapy.randonneur.cache.RouteIdentity
 import com.crazycapy.randonneur.cache.TurnProjection
 import com.crazycapy.randonneur.gpx.TrackHash
+import com.crazycapy.randonneur.nav.BackToRoute
 import com.crazycapy.randonneur.state.RideStore
 import com.crazycapy.randonneur.voice.Phrases
 import com.crazycapy.randonneur.CACHED_IMG_PX
@@ -247,7 +248,7 @@ fun OffRouteAck(modifier: Modifier = Modifier) {
             Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "Off route · ${Phrases.formatDistance(RideStore.offRouteM)}",
+                "Back to route: ${Phrases.formatDistance(RideStore.offRouteM)} ${BackToRoute.arrow(RideStore.offRouteBearingDeg)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )

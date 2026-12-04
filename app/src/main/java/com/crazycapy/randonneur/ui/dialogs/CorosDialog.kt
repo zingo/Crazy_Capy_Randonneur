@@ -26,10 +26,14 @@ import androidx.compose.ui.unit.dp
 import com.crazycapy.randonneur.coros.CorosActivityDetail
 import com.crazycapy.randonneur.coros.CorosController
 import com.crazycapy.randonneur.coros.CorosLap
+import com.crazycapy.randonneur.coros.CorosScheduleSelector
+import com.crazycapy.randonneur.coros.CorosScheduledWorkout
 import com.crazycapy.randonneur.coros.CorosSection
 import com.crazycapy.randonneur.coros.CorosStatus
 import com.crazycapy.randonneur.voice.Phrases
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -102,11 +106,15 @@ internal fun CorosDialog(
                     loading = activityLoading,
                     onRefresh = { CorosController.refreshLatestActivity(context) },
                 )
+                ScheduledWorkoutSection(
+                    workouts = CorosController.scheduleWorkouts,
+                    fallback = snapshot?.schedule,
+                    onOpenCoros = { CorosController.openCorosApp(context) },
+                )
                 snapshot?.let { data ->
                     Section("Recent activities (14 days)", data.activities)
                     Section("Today's HRV", data.hrv)
                     Section("Recovery", data.recovery)
-                    Section("Planned workouts", data.schedule)
                 }
                 if (snapshot == null && !loading && error == null) {
                     Spacer(Modifier.height(8.dp))
@@ -116,6 +124,97 @@ internal fun CorosDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
     )
+}
+
+@Composable
+private fun ScheduledWorkoutSection(
+    workouts: List<CorosScheduledWorkout>,
+    fallback: CorosSection?,
+    onOpenCoros: () -> Unit,
+) {
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Scheduled workout", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        TextButton(onClick = onOpenCoros) { Text("Open COROS app") }
+    }
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    if (fallback?.error != null) {
+        Text(
+            fallback.error,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        return
+    }
+    if (workouts.isEmpty()) {
+        if (fallback?.lines.isNullOrEmpty()) {
+            Text("No scheduled workout found.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            fallback?.lines?.forEach { block ->
+                block.lines().forEach { line ->
+                    if (line.isNotBlank()) {
+                        Text(line.trimEnd(), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Text(
+                "Could not read the schedule format; open the COROS app for details.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        return
+    }
+    val today = LocalDate.now()
+    val relevant = CorosScheduleSelector.relevant(
+        workouts,
+        today,
+        Instant.now().epochSecond,
+    )
+    if (relevant == null) {
+        Text("No scheduled workout for today or later.", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val date = relevant.localDate()
+    Text(
+        if (date == today) "Today" else "Next · ${date ?: "date unknown"}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.secondary,
+    )
+    Text(scheduledTitle(relevant), style = MaterialTheme.typography.bodyMedium)
+    scheduledDetails(relevant)?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall)
+    }
+    relevant.status?.takeIf { it.isNotBlank() }?.let {
+        Text("Status: $it", style = MaterialTheme.typography.bodySmall)
+    }
+    if (workouts.size > 1) {
+        Text(
+            "Showing the most relevant of ${workouts.size} scheduled workouts.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    Text(
+        "Start the workout on your watch; Crazy Capy cannot start it remotely.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+private fun scheduledTitle(workout: CorosScheduledWorkout): String =
+    workout.title?.takeIf { it.isNotBlank() }
+        ?: workout.sportType?.let { "Sport $it workout" }
+        ?: "COROS workout"
+
+private fun scheduledDetails(workout: CorosScheduledWorkout): String? {
+    val parts = mutableListOf<String>()
+    workout.startTimestampSec?.let {
+        parts.add(
+            SimpleDateFormat("HH:mm", Locale.getDefault())
+                .format(Date(it * 1000L)),
+        )
+    }
+    workout.durationSec?.let { parts.add(formatDuration(it)) }
+    workout.distanceM?.let { parts.add(Phrases.formatDistance(it)) }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 @Composable

@@ -14,6 +14,7 @@
  */
 package com.crazycapy.randonneur.voice
 
+import com.crazycapy.randonneur.nav.BackToRoute
 import com.crazycapy.randonneur.nav.Maneuver
 import kotlin.math.roundToInt
 
@@ -88,11 +89,19 @@ object Phrases {
     fun keepStraight(): String = "Continue straight ahead"
 
     /** First warning that the rider has left the route corridor. */
-    fun offRoute(distanceM: Double): String =
-        "You are off the route. ${formatDistance(distanceM.coerceAtLeast(0.0))} from the route."
+    fun offRoute(distanceM: Double, bearingToRouteDeg: Double? = null): String =
+        "You are off the route. ${backToRoute(distanceM, bearingToRouteDeg)}"
 
-    /** Periodic reminder spoken while still off the route. */
-    fun offRouteStill(): String = "Still off the route"
+    /** Meaningful-progress reminder spoken while still off the route. */
+    fun offRouteStill(distanceM: Double? = null, bearingToRouteDeg: Double? = null): String {
+        if (distanceM == null) return "Still off the route"
+        return "Still off the route. ${backToRoute(distanceM, bearingToRouteDeg)}"
+    }
+
+    private fun backToRoute(distanceM: Double, bearingToRouteDeg: Double?): String {
+        val base = "Back to route: ${formatDistance(distanceM.coerceAtLeast(0.0))}"
+        return bearingToRouteDeg?.let { "$base, ${BackToRoute.directionWord(it)}." } ?: "$base."
+    }
 
     fun routeReversed(): String = "Portions of the route reversed"
 

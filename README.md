@@ -106,14 +106,19 @@ debug-build-only; release builds carry none of it.
 - **Voice turn-by-turn** – speed-aware advance notices ("turn right in 500
   meters" ~50 s before the turn), a near-turn notice that also names the
   following turn, periodic "go on for x.x km" heads-up, and off-route /
-  back-on-route prompts.
+  back-on-route prompts. Off route, the chip and voice give the distance back
+  and a north-up compass arrow (e.g. "Back to route: 120 m ↖"); reminders only
+  repeat after meaningful progress, and rejoin uses a tighter threshold so the
+  state does not flap at the corridor edge.
 - **Turn beeps, too** – not many navigators do this: alongside the voice,
   gentle left/right beeps cue the next turn, quickening as it nears (never
   faster than every 2 s). Separate volume sliders for beeps and voice.
 - **Your own routes** – import GPX, TCX, KML… by sharing a file to the app,
   opening a downloaded file with Crazy Capy Randonneur ("Open with"), or via the
   in-app picker. Routes are stored on-device in a one-tap library; ride any of
-  them in reverse. Each route can be exported (share or save as GPX) or renamed.
+  them in reverse, with turn detection and left/right cues recomputed for the
+  reversed track (not just drawn backwards). Each route can be exported (share
+  or save as GPX) or renamed.
 - **RWGPS import** – paste a ridewithgps.com route URL/id or a user profile
   URL/id to import the route and its brevet controls (the dialog starts with a
   ready-to-use profile link, remembers the last URL you used, and can pick up a
@@ -199,15 +204,23 @@ debug-build-only; release builds carry none of it.
   The best overlap wins and its detail/laps are stored in a sidecar JSON next
   to the ride, adding only missing metrics (COROS HR when the app recorded
   none, cadence, power, training load/effect, calories, elevation, HR zones
-  and lap summary) with a **COROS** label in ride detail and history. Ride
-  summary/detail now shows a compact **Sensors:** line naming the app HR,
-  cadence and power contributors plus **COROS** only when it actually filled a
-  gap. The GPX points are never modified, app BLE/HR values always win, and TCX
-  export fills only the summary fields the app lacked. Ride detail has a manual **Sync COROS**
-  retry with matched/unmatched/error states; there is no polling loop. Pick
-  Auto/EU/US/CN before connecting; changing the region requires signing in
-  again. The integration is read-only and does not start workouts or stream
-  live sensors. Disconnect clears the stored tokens.
+  and lap summary) with a **COROS** label in ride detail and history. The GPX
+  points are never modified, app BLE/HR values always win, and TCX export fills
+  only the summary fields the app lacked. Ride detail has a manual
+  **Sync COROS** action that becomes **Sync again** after any attempt, shows the
+  last attempt time, and replaces the same sidecar instead of duplicating it.
+  Unmatched rides explain the ride time window and ask you to save/upload on the
+  watch before retrying; errors and matches can always be retried. The
+  post-Finish attempt is a single shot only while signed in and connected; a
+  manual retry stays available when disconnected. The COROS screen shows the
+  most relevant scheduled workout for today (or the next one), with an **Open
+  COROS app** button and no claim that Crazy Capy can start the watch remotely.
+  Ride summary/detail separates **Recorded by app** values from **Filled from
+  COROS** fields, names the matched activity and overlap, and lists which COROS
+  values were skipped because app data was authoritative. Pick Auto/EU/US/CN
+  before connecting; changing the region requires signing in again. The
+  integration is read-only and does not start workouts or stream live sensors.
+  Disconnect clears the stored tokens.
 
 ### Testing
 - **Ghost ride simulator** – try any route without leaving home: follow a
@@ -238,6 +251,14 @@ ride, ride history and ride detail views are included.
 | Sensors with permission withheld | Ride summary with sensor provenance |
 | --- | --- |
 | ![Sensors settings](docs/screenshots/2026-11-29-01-sensors.png) | ![Ride summary showing BLE HR, cadence and power](docs/screenshots/2026-11-29-02-ride-sensors.png) |
+
+| Off route, back-to-route distance + compass | Reverse ride next-turn cue |
+| --- | --- |
+| ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) |
+
+| COROS scheduled-workout guidance (debug fixture) | COROS matched-ride block (injected sidecar) |
+| --- | --- |
+| ![COROS screen showing today's scheduled workout and Open COROS app](docs/screenshots/2026-11-29-05-coros-schedule.png) | ![Ride summary separated into app/COROS fields with match and overlap](docs/screenshots/2026-11-29-06-coros-ride-sync.png) |
 
 ## Getting started
 
@@ -317,8 +338,9 @@ export JAVA_HOME=$HOME/.local/opt/jdk-21.0.12+8
 ```
 
 Covers the pure-Kotlin core: GPX/TCX/KML parsing, track math, turn detection,
-guidance engine (advance notices, near-turn, go-straight, off/back-on-route,
-arrival), phrase generation and the route simulator. No device needed.
+guidance engine (advance notices, near-turn, go-straight, off/back-on-route
+hysteresis and return bearing, reverse-direction turn sequences, arrival),
+phrase generation and the route simulator. No device needed.
 
 ### 2. Instrumented tests (device/emulator)
 
@@ -364,7 +386,8 @@ fix pipeline and asserts arrival with turn announcements.
   read-only integration: choose Auto/EU/US/CN, Connect (opens the COROS sign-in
   page), Cancel while waiting, or Disconnect; once connected, **COROS data**
   shows the latest completed activity (with lap summary) plus recent
-  activities, HRV, recovery and planned workouts. Saved rides gain a small
+  activities, HRV, recovery and planned workouts (today's or the next relevant
+  one, with an Open COROS app action). Saved rides gain a small
   **COROS** badge when matched; open a ride to see the overlap, contributed
   metrics, HR zones/laps and to retry the match.
 
