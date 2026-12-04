@@ -1,15 +1,84 @@
 # Crazy Capy Randonneur
 
-**Ride all day on one charge.** Crazy Capy Randonneur is an open-source,
-voice-first bike GPS for Android that treats battery life as a first-class
-feature. You load your own GPX/TCX/KML route, slip the phone in your pocket, and
-let your ears do the navigating. No account is needed, there are no ads or
-telemetry, and maps, routes and rides stay on the device; the only network use
-is map tiles/offline preparation and the optional, read-only COROS sign-in.
+### Ride all day. Let your ears do the navigating.
 
-> Required: Android **13 (API 33)** — minSdk 33, targetSdk/compileSdk 35.
->
-> **Current release: [`v0.2.0`](https://github.com/zingo/Crazy_Capy_Randonneur/releases/tag/v0.2.0)** — see [Releases](#releases).
+[![Android 13+](https://img.shields.io/badge/Android-13%2B-3ddc84?logo=android&logoColor=white)](https://developer.android.com/about/versions/13)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/zingo/Crazy_Capy_Randonneur)](https://github.com/zingo/Crazy_Capy_Randonneur/releases)
+[![No account](https://img.shields.io/badge/account-not%20required-black)](#why-its-different)
+[![No telemetry](https://img.shields.io/badge/telemetry-none-black)](#why-its-different)
+
+Crazy Capy Randonneur is an open-source, battery-first bike navigator for
+Android. Load your own route, put the phone away, and let spoken turns and
+gentle beeps guide you. **No account, no ads, no telemetry, no Play Services.**
+Routes, rides, settings and offline maps stay on your device; only map tiles and
+the optional, read-only COROS sign-in use the network.
+
+**Made for the long ride:** screen-off voice guidance, selectable GPS cadence,
+one-button offline packs, a north-up HUD with live turn preview, and ride
+history you can export. Battery claims are backed by a
+[reproducible power meter setup](docs/power/baseline.html), not vibes.
+
+> **Android 13+ (API 33)** · latest release **[v0.2.0](https://github.com/zingo/Crazy_Capy_Randonneur/releases/tag/v0.2.0)** · [build from source](#getting-started)
+
+![Navigation HUD with route and turn preview](docs/screenshots/2026-11-29-11-navigation-hud.png)
+
+## Why riders choose it
+
+- **Your phone survives the day.** Voice-first navigation, a screen that sleeps
+  while you ride (and wakes with movement), 5/3/1 s GPS cadence, and quiet
+  background retries. Sensor recording defaults to 2 s for HR/cadence/power,
+  independent of GPS.
+- **Navigate without a signal.** One action prepares the route corridor,
+  turn-preview images and both map themes — segmented, resumable, cancellable,
+  with storage caps, expiry and a pack manager.
+- **Glance less, hear more.** Speed-aware voice prompts, turn beeps, a
+  following-turn heads-up, and a clear off-route/back-to-route cue.
+- **Bring your own route.** GPX, TCX, KML, share/open-with, or a public RWGPS
+  route. Ride it either direction with turn cues recomputed for reverse.
+- **Keep the data.** GPX/TCX rides, moving/stops/ascent stats, high-rate sensor
+  charts, and optional radar, BLE HR/cadence/power and read-only COROS
+  post-ride/HRV/plan sync.
+
+## At a glance
+
+| | |
+| --- | --- |
+| **Battery-first** | Screen-off guidance, adaptive wake, selectable GPS rate, published power baseline |
+| **Offline-ready** | Corridor map packs + cached turn previews, both themes, manager/cap/expiry |
+| **Voice-first** | Tunable voice + beeps, next-turn preview, next-2 km elevation profile |
+| **Ride complete** | Pause/auto-pause, free/ghost rides, history, GPX/TCX, detail charts |
+| **Sensors optional** | BLE HR/cadence/power, rear radar overlay, COROS post-ride sync |
+| **No lock-in** | No account/ads/telemetry/Play Services; files on your device |
+
+## Start in three steps
+
+1. **Install** the [latest release](https://github.com/zingo/Crazy_Capy_Randonneur/releases)
+   or [build from source](#getting-started).
+2. **Load a route** — share a GPX/TCX/KML file to the app, use *Open with*, the
+   in-app picker, or paste a public RWGPS route.
+3. **Prepare it offline** (recommended), start the ride, then let the screen
+   sleep. Your ears handle the rest.
+
+## Why it’s different
+
+- **Nothing phones home by default.** No account, no telemetry, no Play
+  Services. Files live on your device; COROS is opt-in and read-only.
+- **Measured battery work.** A committed power baseline, documented meter
+  harness and cache-cost benchmark back the design.
+- **Offline packs designed for turns.** Not just tiles: resumable corridor
+  segments, pre-rendered turn previews, theme pairs, storage controls.
+- **Optional everything.** Sensors, radar and COROS add data when you want
+  them; the navigator works without any of them.
+
+## Learn more
+
+- [Screenshots](#screenshots) · [power measurements](#power-measurements) ·
+  [testing](#testing) · [project layout](#project-layout)
+- [Build/run instructions](#getting-started) · [power toolkit](tools/README.md)
+
+<details>
+<summary><strong>Deep dive: battery, offline packs, power measurements</strong></summary>
 
 ## Why it preserves battery
 
@@ -162,6 +231,11 @@ audit and device notes.
 - **Small conveniences for testing and daily use.** Launcher shortcuts for free
   ride and rides, a full ghost-ride simulator (including simulated radar), and
   debug-only power/route tooling that never ships in release builds.
+
+</details>
+
+<details>
+<summary><strong>Full feature list</strong></summary>
 
 ## Highlights
 
@@ -317,6 +391,8 @@ audit and device notes.
   ghost controls" setting hides those in-ride buttons for a clean map view.
 
 ---
+
+</details>
 
 ## Screenshots
 
