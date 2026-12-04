@@ -75,6 +75,7 @@ import com.crazycapy.randonneur.coros.CorosController
 import com.crazycapy.randonneur.state.RideHistory
 import com.crazycapy.randonneur.state.RidePoint
 import com.crazycapy.randonneur.state.RouteStore
+import com.crazycapy.randonneur.state.SensorRecording
 import com.crazycapy.randonneur.voice.BeepPlanner
 import com.crazycapy.randonneur.voice.BeepSignal
 import com.crazycapy.randonneur.voice.BeepTone
@@ -133,6 +134,7 @@ class NavigationService : Service() {
     private var sim: RouteSimulator? = null
     private var radarSim: RadarSimulator? = null
     private var tickCounter = 0
+    private var sensorRecorder: SensorRecording.Recorder? = null
 
     // Turn beeps (left/right cue that shortens as the turn nears).
     private var tone: ToneGenerator? = null
@@ -236,6 +238,15 @@ class NavigationService : Service() {
         lastEleM = null
         RideHistory.abort(this)
         tickCounter = 0
+        sensorRecorder = SensorRecording.effectiveIntervalSec(
+            RideStore.sensorRecordMode,
+            RideStore.gpsIntervalSec,
+        )?.let { intervalSec ->
+            SensorRecording.Recorder(
+                intervalSec = intervalSec,
+                startElapsedMs = startRealtimeMs,
+            )
+        }
 
         RideStore.active = true
         RideStore.paused = false
@@ -259,7 +270,7 @@ class NavigationService : Service() {
         RideStore.cadenceSource = null
         RideStore.powerWatts = null
         RideStore.powerSource = null
-        BleSensorAutoConnect.reconnectSaved(this)
+        BleSensorAutoConnect.applyRecordingMode(this)
         RideStore.nextPoiName = null
         RideStore.nextPoiM = null
         RideStore.nextPoiIndex = null
@@ -476,6 +487,7 @@ class NavigationService : Service() {
         val nav = engine
         if (nav == null && RideStore.mode != RideMode.FREE) return
         val nowMs = SystemClock.elapsedRealtime()
+        val wallNowMs = System.currentTimeMillis()
 
         val moved = lastFixAtMs?.let { Geo.distanceMeters(lastFixLat, lastFixLon, lat, lon) } ?: 0.0
         val dtSec = lastFixAtMs?.let { (nowMs - it) / 1000.0 } ?: 0.0
@@ -500,13 +512,14 @@ class NavigationService : Service() {
 
         if (RideStore.active && !RideStore.autoPaused) {
             val pts = RideStore.riddenPoints
+            val recordingSensors = SensorRecording.isEnabled(RideStore.sensorRecordMode)
+            val hr = if (recordingSensors) hrProvider.currentHr() else null
+            val cadence = if (recordingSensors) BleCyclingProvider.currentCadence() else null
+            val power = if (recordingSensors) BleCyclingProvider.currentPower() else null
             if (pts.isEmpty()) {
                 if (accuracyM == null || accuracyM <= 30f) {
                     RideStore.riddenPoints = listOf(
-                        RidePoint(
-                            lat, lon, nowMs, eleM, hrProvider.currentHr(),
-                            BleCyclingProvider.currentCadence(), BleCyclingProvider.currentPower(),
-                        ),
+                        RidePoint(lat, lon, wallNowMs, eleM, hr, cadence, power),
                     )
                 }
             } else if (plausible) {
@@ -514,8 +527,7 @@ class NavigationService : Service() {
                 val last = pts.last()
                 if (Geo.distanceMeters(last.lat, last.lon, lat, lon) >= TRACE_POINT_M) {
                     RideStore.riddenPoints = pts + RidePoint(
-                        lat, lon, nowMs, eleM, hrProvider.currentHr(),
-                        BleCyclingProvider.currentCadence(), BleCyclingProvider.currentPower(),
+                        lat, lon, wallNowMs, eleM, hr, cadence, power,
                     )
                 }
             }
@@ -659,6 +671,31 @@ class NavigationService : Service() {
         )
     }
 
+    private fun recordSensorSample() {
+        if (!RideStore.active || RideStore.paused || RideStore.autoPaused) return
+        val nowElapsedMs = SystemClock.elapsedRealtime()
+        val intervalSec = SensorRecording.effectiveIntervalSec(
+            RideStore.sensorRecordMode,
+            RideStore.gpsIntervalSec,
+        ) ?: run {
+            sensorRecorder = null
+            return
+        }
+        val recorder = sensorRecorder ?: SensorRecording.Recorder(
+            intervalSec = intervalSec,
+            startElapsedMs = nowElapsedMs,
+        ).also { sensorRecorder = it }
+        recorder.setIntervalSec(nowElapsedMs, intervalSec)
+        val sample = recorder.tick(
+            nowElapsedMs = nowElapsedMs,
+            wallNowMs = System.currentTimeMillis(),
+            hr = RideStore.hr,
+            cadence = RideStore.cadenceRpm,
+            power = RideStore.powerWatts,
+        ) ?: return
+        RideHistory.appendSensorSample(this, sample)
+    }
+
     private fun updateAvgSpeed() {
         val elapsed = activeElapsedMs() / 1000.0
         if (elapsed > 2.0 && RideStore.riddenM > 0.0) {
@@ -693,6 +730,7 @@ class NavigationService : Service() {
                 RideStore.pausedSec = (totalSec - movingSec).coerceAtLeast(0)
                 RideStore.hr = hrProvider.currentHr()
                 applyCyclingReadings()
+                recordSensorSample()
                 updateAvgSpeed()
                 maybeCheckpointRide()
                 if (RideStore.radarLostAtMs != null && !radarLostAnnounced) {
@@ -1020,6 +1058,7 @@ class NavigationService : Service() {
     private fun autoPause() {
         if (!running.get() || RideStore.paused || RideStore.autoPaused) return
         RideStore.autoPaused = true
+        sensorRecorder?.pause()
         pausedStartMs = SystemClock.elapsedRealtime()
         autoStopSinceMs = 0L
         autoMoveSinceMs = 0L
@@ -1032,6 +1071,7 @@ class NavigationService : Service() {
         if (pausedStartMs > 0) pausedTotalMs += now - pausedStartMs
         pausedStartMs = 0
         RideStore.autoPaused = false
+        sensorRecorder?.resume(now)
         autoMoveSinceMs = 0L
         RideStore.status = "Riding…"
     }
@@ -1045,6 +1085,7 @@ class NavigationService : Service() {
             RideStore.autoPaused = false
         }
         RideStore.paused = true
+        sensorRecorder?.pause()
         pausedStartMs = SystemClock.elapsedRealtime()
         RideStore.speedKmh = 0.0
         RideStore.status = "Paused"
@@ -1061,6 +1102,7 @@ class NavigationService : Service() {
         pausedStartMs = 0
         RideStore.paused = false
         RideStore.autoPaused = false
+        sensorRecorder?.resume(now)
         lastFixAtMs = null
         RideStore.status = "Riding…"
         updateNotification("Riding…")
@@ -1068,6 +1110,8 @@ class NavigationService : Service() {
 
     private fun stopRide(message: String) {
         saveRideHistory()
+        sensorRecorder?.stop()
+        sensorRecorder = null
         if (!arrived.get()) {
             saveLastRideState()
         } else {
@@ -1161,6 +1205,8 @@ class NavigationService : Service() {
         if (!rideSavedForHistory && (RideStore.mode == RideMode.GPS || RideStore.mode == RideMode.FREE) && RideStore.riddenM >= 50.0) {
             saveRideHistory()
         }
+        sensorRecorder?.stop()
+        sensorRecorder = null
         running.set(false)
         stopTicker()
         turnActive = false

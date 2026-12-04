@@ -24,6 +24,7 @@ import android.os.Looper
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
 import com.crazycapy.randonneur.state.RideStore
+import com.crazycapy.randonneur.state.SensorRecording
 import java.util.ArrayDeque
 import java.util.UUID
 
@@ -258,6 +259,7 @@ abstract class BleSensorProvider(
                 permissionGranted = hasPermissions(ctx),
                 appForeground = BleSensorAutoConnect.isForeground(),
                 rideActive = RideStore.active,
+                recordingEnabled = SensorRecording.isEnabled(RideStore.sensorRecordMode),
             )
         ) {
             return

@@ -56,6 +56,9 @@ object RouteStore {
     // 10-meter minimum; shorter = at the start, not worth resuming
     private const val LAST_RIDE_MIN_RESUME_M = 10.0
 
+    private val LEGACY_RECORD_INTERVAL_KEYS =
+        listOf("hrRecordIntervalSec", "cadenceRecordIntervalSec", "powerRecordIntervalSec")
+
     var routes: List<SavedRoute> by mutableStateOf(emptyList())
 
     private var dir: File? = null
@@ -209,6 +212,17 @@ object RouteStore {
         map["showGhostControls"]?.toBooleanStrictOrNull()?.let { RideStore.showGhostControls = it }
         map["rwgpsUrl"]?.takeIf { it.isNotBlank() }?.let { RideStore.rwgpsUrl = it }
         map["gpsIntervalSec"]?.toIntOrNull()?.takeIf { it in listOf(1, 3, 5) }?.let { RideStore.gpsIntervalSec = it }
+        val storedRecordMode = map["sensorRecordMode"]
+        if (storedRecordMode != null) {
+            RideStore.sensorRecordMode = SensorRecording.parseMode(storedRecordMode)
+        } else {
+            val legacyInterval = LEGACY_RECORD_INTERVAL_KEYS.firstNotNullOfOrNull { key ->
+                map[key]?.toIntOrNull()?.takeIf { it in SensorRecording.FIXED_INTERVALS_SEC }
+            }
+            if (legacyInterval != null) {
+                RideStore.sensorRecordMode = SensorRecording.fromIntervalSec(legacyInterval)
+            }
+        }
         map["hrDeviceAddress"]?.takeIf { it.isNotBlank() }?.let { RideStore.hrDeviceAddress = it }
         map["hrDeviceName"]?.takeIf { it.isNotBlank() }?.let { RideStore.hrDeviceName = it }
         map["hrAutoConnect"]?.toBooleanStrictOrNull()?.let { RideStore.hrAutoConnect = it }
@@ -244,6 +258,7 @@ object RouteStore {
             "showGhostControls=${RideStore.showGhostControls}",
             "rwgpsUrl=${RideStore.rwgpsUrl}",
             "gpsIntervalSec=${RideStore.gpsIntervalSec}",
+            "sensorRecordMode=${RideStore.sensorRecordMode.persisted}",
             "hrDeviceAddress=${RideStore.hrDeviceAddress.orEmpty()}",
             "hrDeviceName=${RideStore.hrDeviceName.orEmpty()}",
             "hrAutoConnect=${RideStore.hrAutoConnect}",

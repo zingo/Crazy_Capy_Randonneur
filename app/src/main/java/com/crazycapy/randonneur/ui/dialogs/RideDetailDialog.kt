@@ -38,6 +38,13 @@ internal fun RideDetailDialog(
     onClose: () -> Unit,
 ) {
     val series = remember(ride.id) { RideHistory.loadSeries(context, ride.id) }
+    val sensorSamples = remember(ride.id) { RideHistory.loadSensorSeries(context, ride.id) }
+    val sidecarHr = sensorSamples.mapNotNull { p -> p.hr?.let { p.timeMs to it } }
+    val hrPoints = sidecarHr.ifEmpty {
+        series.mapNotNull { p -> p.hr?.let { p.tMs to it } }
+    }
+    val hrValues = hrPoints.map { it.second }
+    val sensorNote = if (sensorSamples.isNotEmpty()) " · ${sensorSamples.size} sensor samples" else ""
     var showHr by remember { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onClose,
@@ -49,12 +56,12 @@ internal fun RideDetailDialog(
                         "paused ${fmt((ride.totalSec - ride.durationSec).coerceAtLeast(0))} · ${"%.1f".format(ride.avgKmh)} km/h avg · " +
                         "${"%.1f".format(ride.maxKmh)} max\n" +
                         "↑${ride.ascentM.roundToInt()} m · ↓${ride.descentM.roundToInt()} m" +
-                        (series.firstOrNull { it.hr != null }?.let { " · HR up to ${series.mapNotNull { p -> p.hr }.maxOrNull() ?: 0} bpm" } ?: ""),
+                        sensorNote +
+                        (hrValues.maxOrNull()?.let { " · HR up to $it bpm" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (series.size >= 2) {
-                    val hrs = series.mapNotNull { it.hr }
-                    if (hrs.isNotEmpty()) {
+                    if (hrValues.isNotEmpty()) {
                         TextButton(onClick = { showHr = !showHr }) {
                             Text(if (showHr) "Hide HR" else "Show HR")
                         }
@@ -95,14 +102,13 @@ internal fun RideDetailDialog(
                             if (i == 0) speed.moveTo(px, py) else speed.lineTo(px, py)
                         }
                         drawPath(speed, Color(0xFFFF7F0E), style = Stroke(width = 1.5f))
-                        if (showHr && hrs.isNotEmpty()) {
-                            val hMin = hrs.min().toDouble()
-                            val hMax = hrs.max().toDouble().let { if (it - hMin < 1.0) hMin + 1.0 else it }
+                        if (showHr && hrValues.isNotEmpty()) {
+                            val hMin = hrValues.min().toDouble()
+                            val hMax = hrValues.max().toDouble().let { if (it - hMin < 1.0) hMin + 1.0 else it }
                             val hrLine = Path()
                             var first = true
-                            series.forEach { p ->
-                                val h = p.hr ?: return@forEach
-                                val px = x(p.tMs)
+                            hrPoints.forEach { (t, h) ->
+                                val px = x(t)
                                 val py = size.height * (1f - ((h - hMin) / (hMax - hMin)).toFloat())
                                 if (first) { hrLine.moveTo(px, py); first = false } else hrLine.lineTo(px, py)
                             }
@@ -112,13 +118,13 @@ internal fun RideDetailDialog(
                     }
                     Text(
                         "elevation ${(series.mapNotNull { it.eleM }.minOrNull() ?: 0.0).toInt()}–${(series.mapNotNull { it.eleM }.maxOrNull() ?: 0.0).toInt()} m · speed max ${"%.0f".format(series.maxOf { it.speedKmh })} km/h" +
-                            (if (series.any { it.hr != null }) " · HR red" else ""),
+                            (if (hrValues.isNotEmpty()) " · HR red" else ""),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else {
                     Text("No track samples in this file.", style = MaterialTheme.typography.bodySmall)
                 }
-                CorosRideBlock(context = context, ride = ride)
+                CorosRideBlock(context = context, ride = ride, loadedSeries = series)
             }
         },
         confirmButton = {},

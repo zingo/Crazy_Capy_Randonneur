@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.crazycapy.randonneur.ble.BleCyclingProvider
 import com.crazycapy.randonneur.ble.BleHrProvider
+import com.crazycapy.randonneur.ble.BleSensorAutoConnect
 import com.crazycapy.randonneur.ble.CyclingPhase
 import com.crazycapy.randonneur.ble.CyclingSensorState
 import com.crazycapy.randonneur.state.RideStore
@@ -72,6 +73,7 @@ import com.crazycapy.randonneur.coros.CorosRegion
 import com.crazycapy.randonneur.coros.CorosStatus
 import com.crazycapy.randonneur.radar.RadarClient
 import com.crazycapy.randonneur.state.RouteStore
+import com.crazycapy.randonneur.state.SensorRecording
 import com.crazycapy.randonneur.voice.SpeechMarkerGenerator
 import kotlin.math.roundToInt
 
@@ -306,6 +308,20 @@ private fun SensorSettings(
     cyclingActions: SensorActions,
 ) {
     SettingsPage {
+        SettingsSection(
+            title = "Sensor recording",
+            subtitle = "One shared high-rate interval for HR, cadence and power · default 2 s · independent of GPS unless set to Same as GPS",
+        ) {
+            SensorRecordModeChoices(
+                selected = RideStore.sensorRecordMode,
+                gpsIntervalSec = RideStore.gpsIntervalSec,
+                onSelect = { mode ->
+                    RideStore.sensorRecordMode = mode
+                    RouteStore.saveSettings(context)
+                    BleSensorAutoConnect.applyRecordingMode(context)
+                },
+            )
+        }
         SettingsSection(
             title = "Sensors",
             subtitle = "Bluetooth heart rate, cadence and power",
@@ -726,6 +742,48 @@ private fun SettingChoices(
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         SettingLabel(title, subtitle)
         Row(content = choices)
+    }
+}
+
+@Composable
+private fun SensorRecordModeChoices(
+    selected: SensorRecording.Mode,
+    gpsIntervalSec: Int,
+    onSelect: (SensorRecording.Mode) -> Unit,
+) {
+    val subtitle = when (selected) {
+        SensorRecording.Mode.OFF ->
+            "Off: no BLE scanning or automatic reconnect, and no sidecar rows or GPX sensor tags written. Saved sensor choices are kept; connected sensors may keep showing live values."
+        SensorRecording.Mode.SAME_AS_GPS ->
+            "Follows the GPS update rate (${gpsIntervalSec} s now) and changes when the GPS rate changes."
+        else ->
+            "HR, cadence and power are sampled together every ${selected.seconds} s."
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        SettingLabel("Recording interval", subtitle)
+        val fixed = SensorRecording.FIXED_INTERVALS_SEC.map(SensorRecording::fromIntervalSec)
+        Row(Modifier.fillMaxWidth()) {
+            fixed.forEach { mode ->
+                ModeButton(mode, selected, Modifier.weight(1f), onSelect)
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            listOf(SensorRecording.Mode.SAME_AS_GPS, SensorRecording.Mode.OFF).forEach { mode ->
+                ModeButton(mode, selected, Modifier.weight(1f), onSelect)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeButton(
+    mode: SensorRecording.Mode,
+    selected: SensorRecording.Mode,
+    modifier: Modifier,
+    onSelect: (SensorRecording.Mode) -> Unit,
+) {
+    TextButton(onClick = { onSelect(mode) }, modifier = modifier) {
+        Text(if (selected == mode) "${mode.label} ✓" else mode.label)
     }
 }
 
