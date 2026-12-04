@@ -21,4 +21,13 @@ object SensorAutoConnectPolicy {
             bluetoothOn &&
             permissionGranted &&
             !alreadyActive
+
+    fun retryAllowed(
+        autoConnect: Boolean,
+        bluetoothOn: Boolean,
+        permissionGranted: Boolean,
+        appForeground: Boolean,
+        rideActive: Boolean,
+    ): Boolean =
+        autoConnect && bluetoothOn && permissionGranted && (appForeground || rideActive)
 }

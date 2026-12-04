@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
+import com.crazycapy.randonneur.state.RideStore
 import java.util.ArrayDeque
 import java.util.UUID
 
@@ -250,6 +251,17 @@ abstract class BleSensorProvider(
 
     private fun scheduleReconnect() {
         if (!autoReconnect || desiredAddress == null) return
+        val ctx = context ?: return
+        if (!SensorAutoConnectPolicy.retryAllowed(
+                autoConnect = autoReconnect,
+                bluetoothOn = isBluetoothEnabled(),
+                permissionGranted = hasPermissions(ctx),
+                appForeground = BleSensorAutoConnect.isForeground(),
+                rideActive = RideStore.active,
+            )
+        ) {
+            return
+        }
         val delay = HrReconnectPolicy.delayForAttempt(reconnectAttempt)
         if (delay == null) {
             autoReconnect = false

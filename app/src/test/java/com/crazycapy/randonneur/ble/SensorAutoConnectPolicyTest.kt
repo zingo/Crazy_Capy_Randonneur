@@ -83,4 +83,70 @@ class SensorAutoConnectPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun retriesWhileForegroundOrRiding() {
+        assertTrue(
+            SensorAutoConnectPolicy.retryAllowed(
+                autoConnect = true,
+                bluetoothOn = true,
+                permissionGranted = true,
+                appForeground = true,
+                rideActive = false,
+            ),
+        )
+        assertTrue(
+            SensorAutoConnectPolicy.retryAllowed(
+                autoConnect = true,
+                bluetoothOn = true,
+                permissionGranted = true,
+                appForeground = false,
+                rideActive = true,
+            ),
+        )
+    }
+
+    @Test
+    fun stopsRetryingInBackgroundWithoutARide() {
+        assertFalse(
+            SensorAutoConnectPolicy.retryAllowed(
+                autoConnect = true,
+                bluetoothOn = true,
+                permissionGranted = true,
+                appForeground = false,
+                rideActive = false,
+            ),
+        )
+    }
+
+    @Test
+    fun stopsRetryingWhenAutoConnectBluetoothOrPermissionIsGone() {
+        assertFalse(
+            SensorAutoConnectPolicy.retryAllowed(
+                autoConnect = false,
+                bluetoothOn = true,
+                permissionGranted = true,
+                appForeground = true,
+                rideActive = true,
+            ),
+        )
+        assertFalse(
+            SensorAutoConnectPolicy.retryAllowed(
+                autoConnect = true,
+                bluetoothOn = false,
+                permissionGranted = true,
+                appForeground = true,
+                rideActive = true,
+            ),
+        )
+        assertFalse(
+            SensorAutoConnectPolicy.retryAllowed(
+                autoConnect = true,
+                bluetoothOn = true,
+                permissionGranted = false,
+                appForeground = true,
+                rideActive = true,
+            ),
+        )
+    }
 }

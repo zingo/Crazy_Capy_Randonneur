@@ -80,6 +80,13 @@ your ears do the navigating — no accounts, no cloud, no ads.
   display's draw; the bigger wins are much less CPU work and far fewer
   network/tile fetches (quieter radio, works offline) — see the
   [cache cost benchmark](docs/power/cache-bench.html).
+- **Quiet background** – BLE sensor auto-reconnect only retries while the app is
+  in the foreground or a ride is active, and stops on Bluetooth off, permission
+  loss or an explicit Disconnect (5/15/30/60 s, then stop; no duplicate scans).
+  COROS never polls: it fetches only when you open/refresh the dashboard or make
+  the single post-Finish match attempt. Offline-prepare recovery is a unique,
+  constrained one-shot WorkManager job with exponential backoff, not a periodic
+  wake-up.
 - **Dark OLED map by default** – the dark tile style is the default; light is
   one tap away.
 - **Map scale bar & compass** – a distance scale sits bottom-centre and tracks
@@ -105,6 +112,13 @@ beside the screen, while the CPU and network/tile-fetch savings are the
 practical win — see the
 [cache cost benchmark](docs/power/cache-bench.html). That benchmark hook is
 debug-build-only; release builds carry none of it.
+
+**Battery/power regression pass (2026-11-29).** A short T20Mini ghost run was
+recorded with the meter, but the tablet was USB-powered at 100% (charging
+overhead dominates the 4.48 W average), so it is not a valid comparison against
+the discharge baseline and was not promoted. The pass instead added the
+background-retry policy and tests documented above; see the PR for the static
+audit and device notes.
 
 ## Highlights
 
@@ -143,11 +157,13 @@ debug-build-only; release builds carry none of it.
   bpm is recorded into rides and the GPX/TCX history with the existing HR path.
   The last strap is remembered: on app/ride start it reconnects automatically
   when Bluetooth is on and permission is granted, then backs off gently
-  (5/15/30/60 s) if it drops. An explicit **Disconnect** opts out instead of
-  fighting the rider, and the Sensors tab shows saved, connecting, connected,
-  Bluetooth-off and permission states. Real sensors need BLE-capable hardware —
-  the emulator has no usable BLE radio, so use a physical phone or tablet for a
-  real strap.
+  (5/15/30/60 s) if it drops. Retries stop when the app is backgrounded without
+  a ride, Bluetooth/permission is unavailable, or you explicitly disconnect;
+  the app never keeps scanning in the background. An explicit **Disconnect**
+  opts out instead of fighting the rider, and the Sensors tab shows saved,
+  connecting, connected, Bluetooth-off and permission states. Real sensors need
+  BLE-capable hardware — the emulator has no usable BLE radio, so use a physical
+  phone or tablet for a real strap.
 - **BLE cadence / power** – pair a standard cadence sensor (CSC `0x1816`,
   measurement `0x2A5B`) and/or power meter (CPS `0x1818`, measurement `0x2A63`)
   from **Settings → Cadence / power**. One selected device may expose either or
@@ -268,6 +284,10 @@ ride, ride history and ride detail views are included.
 | Offline pack manager with real route pack | Prepare offline, already cached |
 | --- | --- |
 | ![Grouped offline pack showing strategy, theme, tuning, size, cap and last-prepared date](docs/screenshots/2026-11-29-07-offline-packs.png) | ![Prepare dialog showing estimate, tuning and an already-ready 3/3 segment status](docs/screenshots/2026-11-29-08-prepare-offline.png) |
+
+| Battery-saving ride settings |
+| --- |
+| ![Ride settings with the live-notification switch and 5 s / 3 s / 1 s GPS update rate](docs/screenshots/2026-11-29-09-power-settings.png) |
 
 ## Getting started
 
