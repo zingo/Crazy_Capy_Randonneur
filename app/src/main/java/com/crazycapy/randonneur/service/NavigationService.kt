@@ -633,7 +633,7 @@ class NavigationService : Service() {
             appendTracePoints()
             val saved = RideHistory.finalizeRide(this, startWallMs, RideStore.elapsedSec, RideStore.riddenM, RideStore.maxSpeedKmh, RideStore.totalElapsedSec)
             RideStore.lastRideSummary = saved
-            if (saved != null && CorosController.isConnected()) {
+            if (saved != null && CorosController.canAutoSync()) {
                 CorosController.syncRide(this, saved)
             }
         } else {

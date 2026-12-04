@@ -300,8 +300,8 @@ CrazyCapyRouting/
   authorize redirect, token exchange/refresh, a JSON/SSE MCP client and an
   AES-GCM Android Keystore token store. Settings gets Auto/EU/US/CN,
   Connect/Cancel/Disconnect/Open-login and a read-only dashboard (activities
-  last 14 days, HRV, recovery, planned workouts) with Refresh, loading/empty/
-  error states and last-sync time. A post-ride **Latest activity** section
+  last 14 days, HRV, recovery, today's/next planned workout) with Refresh,
+  loading/empty/error states and last-sync time. A post-ride **Latest activity** section
   picks the newest completed record, fetches detail + lap data and shows
   duration/distance, avg/max HR and cadence, power, training load/effect and a
   compact lap summary; a connected account refreshes it once after a ride
@@ -322,9 +322,10 @@ CrazyCapyRouting/
 - Real-ride tuning on the physical phone: beep/nav volumes, turn-window timing,
   pre-cache feedback.
 - Edge cases: import a malformed GPX, empty route, repeated rides after reset.
-- COROS follow-up: workout-start guidance and authenticated dashboard/latest-
-  activity verification on a real account (the integration stays post-ride and
-  read-only).
+- COROS follow-up: authenticated dashboard/latest-activity verification on a
+  real account; scheduled-workout guidance now shows today's/next workout with
+  an Open COROS app action, but the integration stays post-ride and read-only
+  and never starts a workout remotely.
 
 ## Verification
 
