@@ -64,21 +64,18 @@ internal fun RideHistoryDialog(
                     rides.forEach { ride ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f).clickable { detailTarget = ride }) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(ride.name, style = MaterialTheme.typography.bodyMedium)
-                                    if (ride.corosEnriched) {
-                                        Text(
-                                            "COROS",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.padding(start = 6.dp),
-                                        )
-                                    }
-                                }
+                                Text(ride.name, style = MaterialTheme.typography.bodyMedium)
                                 Text(
                                     "${Phrases.formatDistance(ride.distanceM)} · moving ${formatDuration(ride.durationSec)} · total ${formatDuration(ride.totalSec)} · paused ${formatDuration((ride.totalSec - ride.durationSec).coerceAtLeast(0))} · ${"%.1f".format(ride.avgKmh)} km/h avg · ↑${ride.ascentM.roundToInt()} ↓${ride.descentM.roundToInt()} m",
                                     style = MaterialTheme.typography.bodySmall,
                                 )
+                                ride.provenance().compact()?.let {
+                                    Text(
+                                        "Sensors: $it",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                    )
+                                }
                                 Row {
                                     TextButton(onClick = {
                                         val track = RideHistory.loadTrack(context, ride.id) ?: return@TextButton

@@ -42,7 +42,17 @@ object RideHistory {
         val stops: Int = 0,
         val longestStopSec: Long = 0,
         val corosEnriched: Boolean = false,
-    )
+        val hasHr: Boolean = false,
+        val hasCadence: Boolean = false,
+        val hasPower: Boolean = false,
+    ) {
+        fun provenance(): SensorProvenance = SensorProvenance(
+            appHr = hasHr,
+            appCadence = hasCadence,
+            appPower = hasPower,
+            coros = corosEnriched,
+        )
+    }
 
     private fun dir(context: Context): File = File(context.filesDir, "rides").apply { mkdirs() }
     private fun indexFile(context: Context) = File(dir(context), "index.txt")
@@ -154,7 +164,23 @@ object RideHistory {
                 if (gap > longestStop) longestStop = gap
             }
         }
-        val ride = SavedRide("ride-$started", name, started, dur, dist, avg, max, ascent, descent, total, stops, longestStop)
+        val ride = SavedRide(
+            "ride-$started",
+            name,
+            started,
+            dur,
+            dist,
+            avg,
+            max,
+            ascent,
+            descent,
+            total,
+            stops,
+            longestStop,
+            hasHr = points.any { it.hr != null },
+            hasCadence = points.any { it.cadence != null },
+            hasPower = points.any { it.powerWatts != null },
+        )
 
         runCatching { atomicWrite(rideFile(context, ride.id), RideTrackWriter.gpx(name, started, points)) }.getOrElse { return null }
         runCatching {
@@ -219,15 +245,19 @@ object RideHistory {
         val pts = loadSeries(context, id)
         if (pts.size < 2) return null
         val appHr = pts.mapNotNull { it.hr }
-        val appCadence = pts.mapNotNull { it.cadence }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
-        val appPowerAvg = pts.mapNotNull { it.powerWatts }.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
-        val appPowerMax = pts.mapNotNull { it.powerWatts }.maxOrNull()
+        val appCadenceValues = pts.mapNotNull { it.cadence }
+        val appPowerValues = pts.mapNotNull { it.powerWatts }
+        val appCadence = appCadenceValues.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+        val appPowerAvg = appPowerValues.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+        val appPowerMax = appPowerValues.maxOrNull()
         val appElevation = ride.ascentM.takeIf { pts.any { p -> p.eleM != null } }
         val merged = CorosMerge.merge(
             appHr,
             appElevation,
             null,
             loadEnrichment(context, id),
+            appCadenceValues,
+            appPowerValues,
         )
         val tcx = CorosMerge.tcx(merged)
         val iso = { ms: Long -> Instant.ofEpochMilli(ms).toString() }
@@ -334,6 +364,9 @@ object RideHistory {
             p.getOrNull(9)?.toLongOrNull() ?: (p[3].toLongOrNull() ?: 0L),
             p.getOrNull(10)?.toIntOrNull() ?: 0,
             p.getOrNull(11)?.toLongOrNull() ?: 0L,
+            hasHr = p.getOrNull(12) == "1",
+            hasCadence = p.getOrNull(13) == "1",
+            hasPower = p.getOrNull(14) == "1",
         )
     }
 
@@ -367,5 +400,6 @@ object RideHistory {
             id, name, startedAtMs.toString(), durationSec.toString(), distanceM.toString(),
             avgKmh.toString(), maxKmh.toString(), ascentM.toString(), descentM.toString(),
             totalSec.toString(), stops.toString(), longestStopSec.toString(),
+            if (hasHr) "1" else "0", if (hasCadence) "1" else "0", if (hasPower) "1" else "0",
         ).joinToString("\t")
 }

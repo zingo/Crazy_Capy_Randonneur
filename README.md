@@ -131,10 +131,13 @@ debug-build-only; release builds carry none of it.
 - **BLE heart rate** – pair a standard Bluetooth LE heart-rate strap (service
   `0x180D`) from **Settings → Heart rate**: scan, pick a device, and the latest
   bpm is recorded into rides and the GPX/TCX history with the existing HR path.
-  The last strap is remembered and offered for reconnect; disconnects back off
-  gently instead of retrying in a tight loop. Real sensors need BLE-capable
-  hardware — the emulator has no usable BLE radio, so use a physical phone or
-  tablet for a real strap.
+  The last strap is remembered: on app/ride start it reconnects automatically
+  when Bluetooth is on and permission is granted, then backs off gently
+  (5/15/30/60 s) if it drops. An explicit **Disconnect** opts out instead of
+  fighting the rider, and the Sensors tab shows saved, connecting, connected,
+  Bluetooth-off and permission states. Real sensors need BLE-capable hardware —
+  the emulator has no usable BLE radio, so use a physical phone or tablet for a
+  real strap.
 - **BLE cadence / power** – pair a standard cadence sensor (CSC `0x1816`,
   measurement `0x2A5B`) and/or power meter (CPS `0x1818`, measurement `0x2A63`)
   from **Settings → Cadence / power**. One selected device may expose either or
@@ -142,10 +145,11 @@ debug-build-only; release builds carry none of it.
   remains the HUD speed, while cadence and power appear in the compact sensor
   badges, each labelled with its source (BLE/DEBUG). Cadence and power are
   recorded per ride point and written to history GPX (`gpxtpx:cad` /
-  `gpxtpx:power`) and TCX (`Cadence` / `Watts`). Saved sensors are offered for
-  reconnect and use the same 5/15/30/60 s backoff. Real GATT needs physical BLE
-  hardware; debug builds can inject `SET_CADENCE` and `SET_POWER` over adb for
-  HUD/history checks.
+  `gpxtpx:power`) and TCX (`Cadence` / `Watts`). The selected sensor reconnects
+  automatically on app/ride start when Bluetooth and permission allow (same
+  5/15/30/60 s backoff), while an explicit **Disconnect** stops that until the
+  rider reconnects it. Real GATT needs physical BLE hardware; debug builds can
+  inject `SET_CADENCE` and `SET_POWER` over adb for HUD/history checks.
 - **Free ride** – start without a route: no green line or guidance, but speed,
   actual distance, average/max, the blue breadcrumb and a GPX are recorded just
   like a routed ride. The HUD shows max speed and straight-line distance home.
@@ -195,9 +199,11 @@ debug-build-only; release builds carry none of it.
   The best overlap wins and its detail/laps are stored in a sidecar JSON next
   to the ride, adding only missing metrics (COROS HR when the app recorded
   none, cadence, power, training load/effect, calories, elevation, HR zones
-  and lap summary) with a **COROS** label in ride detail and history. The GPX
-  points are never modified, app values always win, and TCX export fills only
-  the summary fields the app lacked. Ride detail has a manual **Sync COROS**
+  and lap summary) with a **COROS** label in ride detail and history. Ride
+  summary/detail now shows a compact **Sensors:** line naming the app HR,
+  cadence and power contributors plus **COROS** only when it actually filled a
+  gap. The GPX points are never modified, app BLE/HR values always win, and TCX
+  export fills only the summary fields the app lacked. Ride detail has a manual **Sync COROS**
   retry with matched/unmatched/error states; there is no polling loop. Pick
   Auto/EU/US/CN before connecting; changing the region requires signing in
   again. The integration is read-only and does not start workouts or stream
@@ -228,6 +234,10 @@ ride, ride history and ride detail views are included.
 | Ride history | Ride detail with elevation/speed chart | Saved routes |
 | --- | --- | --- |
 | ![Ride history](docs/screenshots/2026-11-16-04-rides.png) | ![Ride detail](docs/screenshots/2026-11-16-05-ride-detail.png) | ![Saved routes](docs/screenshots/2026-11-16-06-saved-routes.png) |
+
+| Sensors with permission withheld | Ride summary with sensor provenance |
+| --- | --- |
+| ![Sensors settings](docs/screenshots/2026-11-29-01-sensors.png) | ![Ride summary showing BLE HR, cadence and power](docs/screenshots/2026-11-29-02-ride-sensors.png) |
 
 ## Getting started
 
@@ -346,7 +356,10 @@ fix pipeline and asserts arrival with turn announcements.
   toggle the **Prepare routes offline** prompt; manage downloaded offline map
   packs (delete one or all, total vs cap, expired flags) and clear all route
   preview caches; set the offline theme default, storage cap and pack expiry;
-  manage your saved routes; start a **ghost ride**; and reach the app-version/about section plus
+  the **Sensors** tab shows heart-rate and cadence/power status (permission,
+  Bluetooth, saved/auto-reconnect, connecting, connected or error) with scan,
+  connect-saved and explicit disconnect; manage your saved routes; start a
+  **ghost ride**; and reach the app-version/about section plus
   the **Open-source licenses** viewer. **Settings → COROS** connects the optional
   read-only integration: choose Auto/EU/US/CN, Connect (opens the COROS sign-in
   page), Cancel while waiting, or Disconnect; once connected, **COROS data**

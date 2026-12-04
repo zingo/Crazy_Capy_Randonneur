@@ -262,7 +262,9 @@ CrazyCapyRouting/
   Service client (`0x180D` / measurement `0x2A37`, notifications), a pure
   flags/8–16-bit parser, scan filtering by service, device picker with runtime
   Bluetooth permissions, connection status/error, persisted last strap and a
-  battery-friendly reconnect backoff (5/15/30/60 s, then stop). The foreground
+  battery-friendly reconnect backoff (5/15/30/60 s, then stop). Saved straps
+  reconnect automatically on app/ride start when Bluetooth is on and permission
+  is granted; an explicit disconnect persists as opt-out. The foreground
   navigation service declares `location|connectedDevice` and writes available
   bpm into `RideStore.hr`, so saved GPX/TCX rides and history keep the existing
   HR path. Debug builds expose `SET_HR` to inject bpm over adb where no BLE
@@ -278,9 +280,11 @@ CrazyCapyRouting/
   ties), the HUD adds compact sensor badges without changing the 3×2 grid, and
   history writes cadence/power per point to GPX (`gpxtpx:cad` / `gpxtpx:power`)
   and TCX (`Cadence` / `Watts`). Settings adds a shared status/scan/cancel/device
-  list/connect section and saved-sensor reconnect. Debug builds add
-  `SET_CADENCE` and `SET_POWER`. Emulator checks cover UI/permission/scan/cancel
-  and debug-driven HUD/history; real GATT still needs a physical sensor.
+  list/connect section plus saved-sensor auto-reconnect on app/ride start
+  (respecting explicit disconnect and Bluetooth/permission state). Debug builds
+  add `SET_CADENCE` and `SET_POWER`. Emulator/T20 checks cover
+  UI/permission/scan/cancel, Bluetooth off→on reconnect attempts and
+  debug-driven HUD/history; real GATT still needs a physical sensor.
 - **QA (checkpoint markers)**: a checkpoint whose GPX `<wpt>` has no `<desc>`
   used to produce malformed GeoJSON (a stray quote), so MapLibre rejected the
   whole POI source and the markers silently vanished while the HUD's km-CP kept
@@ -302,8 +306,9 @@ CrazyCapyRouting/
   finishes. Saved rides are also matched to recent COROS activities by time
   overlap (best positive overlap, watch start/stop differences allowed);
   matched detail/laps are stored in a per-ride sidecar and merged missing-only
-  (app GPX/HR/elevation wins, COROS fills cadence/power/load/TE/calories/zones)
-  for ride detail and TCX. No COROS password is requested or stored; no
+  (app BLE/HR/cadence/power/elevation wins; COROS fills only absent fields such
+  as load/TE/calories/zones) for ride detail and TCX, with a compact sensor
+  provenance line in summary/history. No COROS password is requested or stored; no
   workout start, live sensor streaming, in-ride polling or write tools. JVM
   tests cover URLs, PKCE, state, expiry, SSE/JSON, defensive activity/detail/
   lap text+JSON, latest selection, overlap selection, merge precedence and

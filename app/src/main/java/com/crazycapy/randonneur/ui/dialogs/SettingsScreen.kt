@@ -120,6 +120,7 @@ internal fun SettingsScreen(
         saveDevice = { address, name ->
             RideStore.hrDeviceAddress = address
             RideStore.hrDeviceName = name
+            RideStore.hrAutoConnect = true
             RouteStore.saveSettings(context)
         },
     )
@@ -130,6 +131,7 @@ internal fun SettingsScreen(
         saveDevice = { address, name ->
             RideStore.cyclingDeviceAddress = address
             RideStore.cyclingDeviceName = name
+            RideStore.cyclingAutoConnect = true
             RouteStore.saveSettings(context)
         },
     )
@@ -322,7 +324,11 @@ private fun SensorSettings(
                 fallbackName = "Heart-rate strap",
                 actions = hrActions,
                 onCancelScan = { BleHrProvider.stopScan() },
-                onDisconnect = { BleHrProvider.disconnect() },
+                onDisconnect = {
+                    RideStore.hrAutoConnect = false
+                    RouteStore.saveSettings(context)
+                    BleHrProvider.disconnect()
+                },
             )
             SensorSection(
                 title = "Cadence / power",
@@ -338,7 +344,11 @@ private fun SensorSettings(
                 fallbackName = "Cycling sensor",
                 actions = cyclingActions,
                 onCancelScan = { BleCyclingProvider.stopScan() },
-                onDisconnect = { BleCyclingProvider.disconnect() },
+                onDisconnect = {
+                    RideStore.cyclingAutoConnect = false
+                    RouteStore.saveSettings(context)
+                    BleCyclingProvider.disconnect()
+                },
             )
         }
     }
@@ -723,10 +733,15 @@ private fun SettingChoices(
 
 private fun cyclingStatusText(context: Context, state: CyclingSensorState): String {
     if (!BleCyclingProvider.hasPermissions(context)) return "Permission needed"
+    if (!BleCyclingProvider.isBluetoothEnabled()) return "Bluetooth is off"
     return when (state.phase) {
         CyclingPhase.IDLE -> {
             val saved = RideStore.cyclingDeviceName ?: RideStore.cyclingDeviceAddress
-            if (saved.isNullOrBlank()) "Not connected" else "Saved sensor: $saved"
+            when {
+                saved.isNullOrBlank() -> "Not connected"
+                RideStore.cyclingAutoConnect -> "Saved sensor: $saved · reconnects automatically"
+                else -> "Saved sensor: $saved · disconnected"
+            }
         }
         CyclingPhase.SCANNING -> "Scanning…"
         CyclingPhase.CONNECTING -> "Connecting…"
@@ -817,8 +832,16 @@ private fun formatTuningKm(km: Double): String =
 
 private fun hrStatusText(context: Context, state: HrSensorState): String {
     if (!BleHrProvider.hasPermissions(context)) return "Permission needed"
+    if (!BleHrProvider.isBluetoothEnabled()) return "Bluetooth is off"
     return when (state.phase) {
-        HrPhase.IDLE -> state.error?.let { "Error: $it" } ?: "Not connected"
+        HrPhase.IDLE -> state.error?.let { "Error: $it" } ?: run {
+            val saved = RideStore.hrDeviceName ?: RideStore.hrDeviceAddress
+            when {
+                saved.isNullOrBlank() -> "Not connected"
+                RideStore.hrAutoConnect -> "Saved strap: $saved · reconnects automatically"
+                else -> "Saved strap: $saved · disconnected"
+            }
+        }
         HrPhase.SCANNING -> "Scanning…"
         HrPhase.CONNECTING -> "Connecting…"
         HrPhase.CONNECTED -> {

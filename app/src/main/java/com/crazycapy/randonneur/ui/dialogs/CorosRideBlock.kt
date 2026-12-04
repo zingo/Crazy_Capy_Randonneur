@@ -32,6 +32,7 @@ import com.crazycapy.randonneur.coros.CorosMerge
 import com.crazycapy.randonneur.coros.MergedValue
 import com.crazycapy.randonneur.coros.MetricSource
 import com.crazycapy.randonneur.state.RideHistory
+import com.crazycapy.randonneur.state.SensorProvenance
 import com.crazycapy.randonneur.voice.Phrases
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,13 +54,24 @@ internal fun CorosRideBlock(
     }
     val series = remember(ride.id) { RideHistory.loadSeries(context, ride.id) }
     val appHr = remember(series) { series.mapNotNull { it.hr } }
+    val appCadence = remember(series) { series.mapNotNull { it.cadence } }
+    val appPower = remember(series) { series.mapNotNull { it.powerWatts } }
     val appElevation = ride.ascentM.takeIf { series.any { p -> p.eleM != null } }
-    val metrics = remember(enrichment, appHr, appElevation) {
-        CorosMerge.merge(appHr, appElevation, null, enrichment)
+    val metrics = remember(enrichment, appHr, appCadence, appPower, appElevation) {
+        CorosMerge.merge(appHr, appElevation, null, enrichment, appCadence, appPower)
     }
+    val provenance = SensorProvenance.from(
+        hasHr = appHr.isNotEmpty(),
+        hasCadence = appCadence.isNotEmpty(),
+        hasPower = appPower.isNotEmpty(),
+        metrics = metrics,
+    )
 
     Spacer(Modifier.height(10.dp))
     HorizontalDivider()
+    provenance.summary()?.let {
+        Text("Sensors: $it", style = MaterialTheme.typography.bodySmall)
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("COROS", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         TextButton(
