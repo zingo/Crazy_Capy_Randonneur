@@ -260,6 +260,18 @@ CrazyCapyRouting/
   tuning and style within the cap without duplicates), and shows **Route not
   found** otherwise. Tuning/signature, grouping and refresh/reclaim decisions
   are pure Kotlin with unit tests.
+- **Offline pack polish**: the manager now labels theme/strategy/tuning and the
+  last-prepared date, shows cap use as a percentage, and asks for confirmation
+  before deleting a group, expired packs or everything. Auto-prune notices are
+  consumed once instead of lingering. The prepare dialog reports whether the
+  chosen strategy/theme is already ready or only partially cached, persists a
+  strategy/theme change even without starting, and labels cancel according to
+  whether it removes partial map tiles or only stops previews. A route whose
+  geometry changed now marks its old packs for the same strategy stale even
+  when the new specs already match other packs, so re-prepares no longer leave
+  duplicate geometry groups. Changed-tuning replacement was verified on the
+  T20Mini with the real Ystad route (3 old segments replaced by 2 new ones);
+  dedupe and coverage decisions are pure Kotlin with unit tests.
 - **BLE heart rate**: the `ble` package now has a real standard Heart Rate
   Service client (`0x180D` / measurement `0x2A37`, notifications), a pure
   flags/8–16-bit parser, scan filtering by service, device picker with runtime
@@ -287,6 +299,17 @@ CrazyCapyRouting/
   add `SET_CADENCE` and `SET_POWER`. Emulator/T20 checks cover
   UI/permission/scan/cancel, Bluetooth off→on reconnect attempts and
   debug-driven HUD/history; real GATT still needs a physical sensor.
+- **Battery/power regression pass**: reconnect retries are now gated by the pure
+  `SensorAutoConnectPolicy.retryAllowed` (foreground app or active ride, plus
+  Bluetooth on and permission granted), so backgrounded non-riding sessions and
+  explicit disconnects stop retrying instead of spinning. The app-wide
+  auto-connect receiver is still registered once, and the duplicate onCreate
+  reconnect was removed in favour of onStart. Offline-prepare recovery uses
+  exponential 30 s WorkManager backoff and finishes instead of retrying when a
+  prepare service is already active. COROS remains explicit-refresh plus one
+  post-Finish sync (no polling/monitor). Unit tests cover the retry gate; a
+  short T20 power run was recorded but was invalid for comparison because the
+  tablet was USB-charging, so no baseline numbers were changed.
 - **QA (checkpoint markers)**: a checkpoint whose GPX `<wpt>` has no `<desc>`
   used to produce malformed GeoJSON (a stray quote), so MapLibre rejected the
   whole POI source and the markers silently vanished while the HUD's km-CP kept

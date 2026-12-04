@@ -16,6 +16,15 @@ object BleSensorAutoConnect {
     private var registered = false
     private var appContext: Context? = null
 
+    @Volatile
+    private var foreground = false
+
+    fun setForeground(value: Boolean) {
+        foreground = value
+    }
+
+    fun isForeground(): Boolean = foreground
+
     fun init(context: Context) {
         val app = context.applicationContext
         appContext = app

@@ -542,7 +542,7 @@ private fun MapStorageSettings(
                     RouteStore.saveSettings(context)
                 },
                 title = "Auto-delete expired offline packs",
-                subtitle = "Remove expired packs on app start · off keeps them listed",
+                subtitle = "Removes expired packs at app start without asking · the pack manager reports what was removed",
             )
             SettingRow(
                 title = "Offline map packs",

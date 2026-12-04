@@ -31,10 +31,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.crazycapy.randonneur.cache.OfflineCapDecision
+import com.crazycapy.randonneur.cache.OfflineCoverageState
 import com.crazycapy.randonneur.cache.OfflineDetailStrategy
 import com.crazycapy.randonneur.cache.OfflineEstimateCalculator
 import com.crazycapy.randonneur.cache.OfflineLimits
+import com.crazycapy.randonneur.cache.OfflinePackCoverage
+import com.crazycapy.randonneur.cache.OfflinePackInfo
 import com.crazycapy.randonneur.cache.OfflinePackSizing
+import com.crazycapy.randonneur.cache.OfflineSegments
 import com.crazycapy.randonneur.cache.OfflineTuning
 import com.crazycapy.randonneur.cache.PreparePhase
 import com.crazycapy.randonneur.cache.RouteCache
@@ -75,18 +79,23 @@ internal fun PrepareRouteDialog(
             if (alsoOther) add(if (RideStore.darkMap) "light" else "dark")
         }
     }
-    var packSizes by remember(track) { mutableStateOf<List<OfflinePackSizing>?>(null) }
-    LaunchedEffect(track) {
+    var allPacks by remember(track) { mutableStateOf<List<OfflinePackInfo>?>(null) }
+    LaunchedEffect(track, RoutePrepare.state.done, RoutePrepare.state.cancelled) {
+        val active = RoutePrepare.state
+        if ((active.done || active.cancelled) && active.routeId != routeId) return@LaunchedEffect
         RouteOfflinePack.listPacks(context) { packs ->
-            packSizes = packs.map {
-                OfflinePackSizing(
-                    routeId = it.routeId,
-                    trackHash = it.trackHash,
-                    strategy = it.strategy,
-                    theme = it.theme,
-                    bytes = it.bytes ?: it.completedBytes,
-                )
-            }
+            allPacks = packs
+        }
+    }
+    val packSizes = remember(allPacks) {
+        allPacks?.map {
+            OfflinePackSizing(
+                routeId = it.routeId,
+                trackHash = it.trackHash,
+                strategy = it.strategy,
+                theme = it.theme,
+                bytes = it.bytes ?: it.completedBytes,
+            )
         }
     }
     val reclaimable = OfflineLimits.reclaimableBytes(
@@ -96,6 +105,19 @@ internal fun PrepareRouteDialog(
         strategy,
         targetThemes,
     )
+    val expectedSegments = remember(track, strategy, tuning.signature) {
+        OfflineSegments.regionSpecs(track, strategy, tuning).size
+    }
+    val coverage = remember(allPacks, trackHash, strategy, tuning.signature, targetThemes, expectedSegments) {
+        OfflinePackCoverage.calculate(
+            allPacks.orEmpty(),
+            trackHash,
+            strategy,
+            tuning,
+            targetThemes,
+            expectedSegments,
+        )
+    }
     val state = RoutePrepare.state
     val showProgress = started || ((state.running || state.paused) && state.routeId == routeId)
 
@@ -134,13 +156,21 @@ internal fun PrepareRouteDialog(
                         selected = strategy == OfflineDetailStrategy.STANDARD,
                         title = "Standard",
                         subtitle = "Whole corridor at zoom 8–14",
-                        onClick = { strategy = OfflineDetailStrategy.STANDARD },
+                        onClick = {
+                            strategy = OfflineDetailStrategy.STANDARD
+                            RideStore.offlineDetailStrategy = strategy
+                            RouteStore.saveSettings(context)
+                        },
                     )
                     StrategyOption(
                         selected = strategy == OfflineDetailStrategy.TURN_FOCUSED,
                         title = "Turn-focused",
                         subtitle = "Whole corridor at zoom 8–12 · high zoom 13–14 near turns",
-                        onClick = { strategy = OfflineDetailStrategy.TURN_FOCUSED },
+                        onClick = {
+                            strategy = OfflineDetailStrategy.TURN_FOCUSED
+                            RideStore.offlineDetailStrategy = strategy
+                            RouteStore.saveSettings(context)
+                        },
                     )
                     Spacer(Modifier.height(12.dp))
                     SettingSwitch(
@@ -148,6 +178,7 @@ internal fun PrepareRouteDialog(
                         onCheckedChange = {
                             alsoOther = it
                             RideStore.offlinePrepareBothThemes = it
+                            RouteStore.saveSettings(context)
                         },
                         title = "Also prepare the other map theme",
                         subtitle = "Dark and light are downloaded as separate regions",
@@ -159,6 +190,20 @@ internal fun PrepareRouteDialog(
                             "${estimate.themes} theme${if (estimate.themes == 1) "" else "s"} (estimate)",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    when (coverage.state) {
+                        OfflineCoverageState.READY -> Text(
+                            "Already ready offline ✓ · ${coverage.completeSegments}/${coverage.totalSegments} segments cached",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        OfflineCoverageState.PARTIAL -> Text(
+                            "Partially cached · ${coverage.completeSegments}/${coverage.totalSegments} segments; " +
+                                "Start fills the gaps",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        OfflineCoverageState.NONE -> Unit
+                    }
                     Text(
                         "Tuning: ${formatKm(tuning.segmentMeters)} km segments · " +
                             "${formatKm(tuning.corridorPadMeters)} km corridor · " +
@@ -323,13 +368,30 @@ internal fun PrepareRouteDialog(
                             }
                         }
                     },
-                ) { Text(if (checkingCap) "Checking…" else "Start") }
+                ) {
+                    Text(
+                        when {
+                            checkingCap -> "Checking…"
+                            coverage.state == OfflineCoverageState.READY -> "Prepare anyway"
+                            coverage.state == OfflineCoverageState.PARTIAL -> "Complete"
+                            else -> "Start"
+                        },
+                    )
+                }
                 else -> TextButton(onClick = onDismiss) { Text("Close") }
             }
         },
         dismissButton = {
             if (showProgress && (state.running || state.paused)) {
-                TextButton(onClick = { RoutePrepare.cancel(context) }) { Text("Cancel") }
+                TextButton(onClick = { RoutePrepare.cancel(context) }) {
+                    Text(
+                        if (state.phase == PreparePhase.MAP && !state.mapSkipped) {
+                            "Cancel & remove download"
+                        } else {
+                            "Cancel previews"
+                        },
+                    )
+                }
             }
         },
     )

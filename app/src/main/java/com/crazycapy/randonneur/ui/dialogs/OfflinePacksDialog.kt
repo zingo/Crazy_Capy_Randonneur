@@ -60,6 +60,12 @@ internal fun OfflinePacksDialog(
     var busy by remember { mutableStateOf(false) }
     var refresh by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
+    var pruneNotice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(OfflinePrune.revision) {
+        pruneNotice = OfflinePrune.takeNotice()
+    }
 
     LaunchedEffect(refresh, OfflinePrune.revision) {
         packs = null
@@ -124,7 +130,7 @@ internal fun OfflinePacksDialog(
         title = { Text("Offline map packs") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                OfflinePrune.notice?.let { notice ->
+                pruneNotice?.let { notice ->
                     Text(
                         notice,
                         style = MaterialTheme.typography.bodySmall,
@@ -153,9 +159,12 @@ internal fun OfflinePacksDialog(
                             append(" · $legacyCount legacy")
                         }
                     }
+                    val capText = capBytes?.let {
+                        val percent = if (it > 0) (totalBytes.toDouble() / it * 100).toInt() else 0
+                        "${formatBytes(it)} cap · $percent% used"
+                    } ?: "unlimited"
                     Text(
-                        "$counts · ${formatBytes(totalBytes)} of " +
-                            (capBytes?.let { "${formatBytes(it)} cap" } ?: "unlimited"),
+                        "$counts · ${formatBytes(totalBytes)} of $capText",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (expiredGroups.isNotEmpty()) {
@@ -169,10 +178,14 @@ internal fun OfflinePacksDialog(
                             TextButton(
                                 enabled = !busy,
                                 onClick = {
-                                    busy = true
-                                    RouteOfflinePack.deletePacks(context, expiredGroups.flatMap { it.ids }) {
-                                        refresh++
-                                    }
+                                    pendingDelete = DeleteRequest(
+                                        title = "Delete expired packs?",
+                                        body = "Remove ${expiredGroups.size} expired pack group" +
+                                            "${if (expiredGroups.size == 1) "" else "s"} " +
+                                            "(${formatBytes(expiredGroups.sumOf { it.bytes })})? " +
+                                            "You can prepare them again later.",
+                                        ids = expiredGroups.flatMap { it.ids },
+                                    )
                                 },
                             ) { Text("Delete expired") }
                         }
@@ -191,27 +204,29 @@ internal fun OfflinePacksDialog(
                                 )
                                 Text(
                                     if (pack.legacy) {
-                                        "metadata: ${pack.name} · ${strategyText(pack.strategy)} · " +
-                                            "${pack.theme} · ${pack.style}"
+                                        "Metadata unknown · ${themeLabel(pack.theme)} theme"
                                     } else {
-                                        "${strategyText(pack.strategy)} · ${pack.theme} · ${pack.style}"
+                                        "${strategyText(pack.strategy)} · ${themeLabel(pack.theme)} theme"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     maxLines = 1,
                                 )
                                 if (!pack.legacy) {
                                     Text(
-                                        "segment ${formatKm(pack.tuning.segmentMeters)} km · " +
-                                            "pad ${formatKm(pack.tuning.corridorPadMeters)} km · " +
-                                            "turn ${formatKm(pack.tuning.turnPadMeters)} km · " +
+                                        "${formatKm(pack.tuning.segmentMeters)} km segments · " +
+                                            "${formatKm(pack.tuning.corridorPadMeters)} km corridor · " +
+                                            "${formatKm(pack.tuning.turnPadMeters)} km turn boxes · " +
                                             "zoom ≤ ${pack.tuning.maxZoom}",
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1,
                                     )
                                 }
                                 Text(
-                                    "${pack.segments} segment${if (pack.segments == 1) "" else "s"} · ${formatBytes(pack.bytes)} · " +
-                                        "${formatDate(pack.createdAt)} · ${ageText(pack.ageDays)} · ${statusText(pack.status)}" +
+                                    "${pack.segments} segment${if (pack.segments == 1) "" else "s"} · " +
+                                        "${formatBytes(pack.bytes)} · " +
+                                        (pack.createdAt?.let { "prepared ${formatDate(it)} (${ageText(pack.ageDays)})" }
+                                            ?: "prepared date unknown") +
+                                        " · ${statusText(pack.status)}" +
                                         if (pack.expired) " · EXPIRED" else "",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (pack.expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
@@ -235,10 +250,13 @@ internal fun OfflinePacksDialog(
                             IconButton(
                                 enabled = !busy,
                                 onClick = {
-                                    busy = true
-                                    RouteOfflinePack.deletePacks(context, pack.ids) {
-                                        refresh++
-                                    }
+                                    pendingDelete = DeleteRequest(
+                                        title = "Delete offline pack?",
+                                        body = "Remove ${if (pack.legacy) "this legacy pack" else "“${pack.name}”"} · " +
+                                            "${pack.segments} segment${if (pack.segments == 1) "" else "s"}, " +
+                                            "${formatBytes(pack.bytes)}? Prepare it offline again to restore.",
+                                        ids = pack.ids,
+                                    )
                                 },
                             ) {
                                 Icon(
@@ -262,10 +280,12 @@ internal fun OfflinePacksDialog(
             TextButton(
                 enabled = !busy && !packs.isNullOrEmpty(),
                 onClick = {
-                    busy = true
-                    RouteOfflinePack.deletePacks(context, null) {
-                        refresh++
-                    }
+                    pendingDelete = DeleteRequest(
+                        title = "Delete all offline packs?",
+                        body = "Remove all offline map packs (${formatBytes(totalBytes)})? " +
+                            "Offline navigation stops working for every route until you prepare again.",
+                        ids = null,
+                    )
                 },
             ) { Text("Delete all") }
         },
@@ -273,11 +293,48 @@ internal fun OfflinePacksDialog(
             TextButton(enabled = !busy, onClick = onDismiss) { Text("Close") }
         },
     )
+
+    pendingDelete?.let { request ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) pendingDelete = null },
+            title = { Text(request.title) },
+            text = { Text(request.body) },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        pendingDelete = null
+                        busy = true
+                        message = null
+                        pruneNotice = null
+                        RouteOfflinePack.deletePacks(context, request.ids) {
+                            refresh++
+                        }
+                    },
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { pendingDelete = null }) { Text("Keep") }
+            },
+        )
+    }
 }
+
+private data class DeleteRequest(
+    val title: String,
+    val body: String,
+    val ids: Collection<Long>?,
+)
 
 private fun strategyText(strategy: OfflineDetailStrategy): String = when (strategy) {
     OfflineDetailStrategy.STANDARD -> "Standard"
     OfflineDetailStrategy.TURN_FOCUSED -> "Turn-focused"
+}
+
+private fun themeLabel(theme: String): String = when (theme.lowercase(Locale.ROOT)) {
+    "dark" -> "Dark"
+    "light" -> "Light"
+    else -> theme.replaceFirstChar { it.uppercase(Locale.ROOT) }
 }
 
 private fun statusText(status: OfflinePackStatus): String = when (status) {
