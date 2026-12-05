@@ -212,6 +212,7 @@ object RouteStore {
         map["showGhostControls"]?.toBooleanStrictOrNull()?.let { RideStore.showGhostControls = it }
         map["rwgpsUrl"]?.takeIf { it.isNotBlank() }?.let { RideStore.rwgpsUrl = it }
         map["gpsIntervalSec"]?.toIntOrNull()?.takeIf { it in listOf(1, 3, 5) }?.let { RideStore.gpsIntervalSec = it }
+        map["breadcrumbStepM"]?.toIntOrNull()?.let { RideStore.breadcrumbStepM = BreadcrumbSampling.sanitize(it) }
         val storedRecordMode = map["sensorRecordMode"]
         if (storedRecordMode != null) {
             RideStore.sensorRecordMode = SensorRecording.parseMode(storedRecordMode)
@@ -258,6 +259,7 @@ object RouteStore {
             "showGhostControls=${RideStore.showGhostControls}",
             "rwgpsUrl=${RideStore.rwgpsUrl}",
             "gpsIntervalSec=${RideStore.gpsIntervalSec}",
+            "breadcrumbStepM=${RideStore.breadcrumbStepM}",
             "sensorRecordMode=${RideStore.sensorRecordMode.persisted}",
             "hrDeviceAddress=${RideStore.hrDeviceAddress.orEmpty()}",
             "hrDeviceName=${RideStore.hrDeviceName.orEmpty()}",

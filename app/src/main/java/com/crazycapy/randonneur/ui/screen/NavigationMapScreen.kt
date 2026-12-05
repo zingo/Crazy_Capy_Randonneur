@@ -90,10 +90,12 @@ import com.crazycapy.randonneur.nav.TurnFinder
 import com.crazycapy.randonneur.radar.RadarClient
 import com.crazycapy.randonneur.service.NavigationService
 import com.crazycapy.randonneur.state.RideMode
+import com.crazycapy.randonneur.state.RideChartData
 import com.crazycapy.randonneur.state.RideHistory
 import com.crazycapy.randonneur.state.RideStore
-import com.crazycapy.randonneur.ui.helpers.shareGpx
 import com.crazycapy.randonneur.state.RouteStore
+import com.crazycapy.randonneur.state.SensorRecordCopy
+import com.crazycapy.randonneur.ui.helpers.shareGpx
 import com.crazycapy.randonneur.ui.OffRouteAck
 import com.crazycapy.randonneur.ui.RadarStatusBar
 import com.crazycapy.randonneur.ui.TrainingHud
@@ -128,7 +130,9 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /*
  * ┌─────────────────────────────────────────────────────────────────────────┐
@@ -631,6 +635,12 @@ internal fun NavigationMapScreen(
     }
 
     RideStore.lastRideSummary?.let { r ->
+        var sensorSummary by remember(r.id) { mutableStateOf<RideChartData.SensorSummary?>(null) }
+        LaunchedEffect(r.id) {
+            sensorSummary = withContext(Dispatchers.IO) {
+                RideHistory.loadSensorSummary(context, r.id)
+            }
+        }
         AlertDialog(
             onDismissRequest = { RideStore.lastRideSummary = null },
             title = { Text(r.name) },
@@ -642,6 +652,12 @@ internal fun NavigationMapScreen(
                             "${(if (r.totalSec > 0) 100.0 * r.durationSec / r.totalSec else 0.0).toInt()}% moving\n" +
                             "${"%.1f".format(r.avgKmh)} km/h avg · ${"%.1f".format(r.maxKmh)} max · ↑${r.ascentM.toInt()} ↓${r.descentM.toInt()} m\n" +
                             "${r.stops} stops · longest ${fmtSec(r.longestStopSec)}",
+                    )
+                    Text(
+                        sensorSummary?.let { s ->
+                            SensorRecordCopy.rideLine(r.provenance(), s.hasSidecar, s.sampleCount)
+                        } ?: "Checking sensor samples…",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                     )
                     CorosRideBlock(context = context, ride = r)
                 }

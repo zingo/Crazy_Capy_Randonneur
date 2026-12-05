@@ -195,6 +195,9 @@ object RideStore {
     var totalElapsedSec: Long by mutableStateOf(0L)
     var gpsIntervalSec: Int by mutableStateOf(3)
 
+    /** Distance between breadcrumb points on the live line and saved GPX. */
+    var breadcrumbStepM: Int by mutableStateOf(BreadcrumbSampling.DEFAULT_STEP_M)
+
     /** One shared high-rate sidecar sampling mode for HR, cadence and power. */
     var sensorRecordMode: SensorRecording.Mode by mutableStateOf(SensorRecording.DEFAULT_MODE)
 

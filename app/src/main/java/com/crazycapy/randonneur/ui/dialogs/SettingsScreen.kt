@@ -72,7 +72,9 @@ import com.crazycapy.randonneur.coros.CorosController
 import com.crazycapy.randonneur.coros.CorosRegion
 import com.crazycapy.randonneur.coros.CorosStatus
 import com.crazycapy.randonneur.radar.RadarClient
+import com.crazycapy.randonneur.state.BreadcrumbSampling
 import com.crazycapy.randonneur.state.RouteStore
+import com.crazycapy.randonneur.state.SensorRecordCopy
 import com.crazycapy.randonneur.state.SensorRecording
 import com.crazycapy.randonneur.voice.SpeechMarkerGenerator
 import kotlin.math.roundToInt
@@ -289,6 +291,21 @@ private fun RideSettings(
                     }
                 }
             }
+            SettingChoices(
+                title = "Breadcrumb density",
+                subtitle = "Spacing of the blue ridden line and saved track · 20 m saves battery",
+            ) {
+                BreadcrumbSampling.STEPS_M.forEach { step ->
+                    TextButton(onClick = {
+                        RideStore.breadcrumbStepM = step
+                        RouteStore.saveSettings(context)
+                    }) {
+                        Text(
+                            if (RideStore.breadcrumbStepM == step) "$step m ✓" else "$step m",
+                        )
+                    }
+                }
+            }
             SettingRow(
                 title = "Saved routes",
                 subtitle = "Open the route library to manage saved files",
@@ -326,6 +343,10 @@ private fun SensorSettings(
             title = "Sensors",
             subtitle = "Bluetooth heart rate, cadence and power",
         ) {
+            SettingRow(
+                title = "Recording mode",
+                subtitle = SensorRecordCopy.settingsModeLine(RideStore.sensorRecordMode),
+            ) {}
             SensorSection(
                 title = "Heart rate",
                 status = hrStatusText(context, hrState),

@@ -21,6 +21,8 @@ data class SensorProvenance(
         if (coros) add("COROS")
     }
 
+    fun hasAppSensors(): Boolean = appHr || appCadence || appPower
+
     fun summary(): String? = labels().takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
     fun compact(): String? = buildList {

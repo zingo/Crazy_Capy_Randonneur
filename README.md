@@ -26,9 +26,9 @@ history you can export. Battery claims are backed by a
 ## Why riders choose it
 
 - **Your phone survives the day.** Voice-first navigation, a screen that sleeps
-  while you ride (and wakes with movement), 5/3/1 s GPS cadence, and quiet
-  background retries. Sensor recording defaults to 2 s for HR/cadence/power,
-  independent of GPS.
+  while you ride (and wakes with movement), 5/3/1 s GPS cadence, a 10 m / 20 m
+  ridden-line step (20 m default saves battery), and quiet background retries.
+  Sensor recording defaults to 2 s for HR/cadence/power, independent of GPS.
 - **Navigate without a signal.** One action prepares the route corridor,
   turn-preview images and both map themes — segmented, resumable, cancellable,
   with storage caps, expiry and a pack manager.
@@ -95,7 +95,11 @@ history you can export. Battery claims are backed by a
   repeated points. One existing service tick schedules all three channels,
   unchanged values are skipped, and recording stops on pause/auto-pause/finish —
   no extra timer, alarm or wake lock, so the 2 s default causes no background
-  wake-up. When set to **Don't scan/save**, automatic BLE scanning and reconnect
+  wake-up. Sidecar rows are appended in small batches (flushed by the same tick
+  and checkpoints) instead of reopening the file for every sample; ride detail
+  streams the GPX and sidecar off the UI thread and bounds the chart series, so
+  multi-hour recordings open without jank and old rides without a sidecar fall
+  back to the GPX series. When set to **Don't scan/save**, automatic BLE scanning and reconnect
   attempts stay off and no sensor sidecar rows or GPX sensor tags are written for
   the ride; already-connected sensors may keep showing live HUD values, and your
   saved sensor choices are never deleted.
@@ -315,7 +319,12 @@ audit and device notes.
   Garmin/Strava/Coros. A compact sensor sidecar records HR/cadence/power at
   one shared interval and feeds the high-resolution ride-detail chart, without
   repeating positions in GPX/TCX. Progress is appended every 5 minutes (no full
-  rewrite), so an interrupted ride is recovered on the next launch. Routes →
+  rewrite), so an interrupted ride is recovered on the next launch. The ridden
+  line and saved track sample every 20 m by default (Settings → Ride offers
+  10 m for more detail or 20 m for battery). Ride summary and detail state
+  whether sensor samples were recorded and how many sidecar samples exist, or
+  say **Sensors not recorded** when recording was off; older rides without a
+  sidecar transparently use their GPX sensor tags. Routes →
   Rides lists distance, duration, average and max speed, and each ride can be
   exported/saved as GPX or TCX, renamed, opened with an elevation/speed/sensor
   chart (including a **sensor samples** count), or loaded back as a route
@@ -407,9 +416,9 @@ history/detail sample is a ghost ride too. COROS is shown **not connected**
 | --- | --- | --- |
 | ![North-up 3x2 HUD with next-turn preview and elevation profile on the Ystad route](docs/screenshots/2026-11-29-11-navigation-hud.png) | ![Start free ride dialog](docs/screenshots/2026-11-29-18-free-ride.png) | ![Free ride HUD with max speed and distance home](docs/screenshots/2026-11-29-19-free-ride-hud.png) |
 
-| Off route, back-to-route distance + compass | Reverse ride next-turn cue | Shared sensor recording selector and BLE status |
+| Off route, back-to-route distance + compass | Reverse ride next-turn cue | Shared sensor recording + recording mode |
 | --- | --- | --- |
-| ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) | ![One shared heart-rate, cadence and power recording interval selector (default 2 s) with Bluetooth sensor status](docs/screenshots/2026-11-29-21-sensor-recording.png) |
+| ![Back-to-route chip with distance and compass arrow](docs/screenshots/2026-11-29-03-off-route.png) | ![Reverse ghost ride showing a recomputed next turn](docs/screenshots/2026-11-29-04-reverse-turn.png) | ![Sensors tab with the shared interval, Don't scan/save selected and the Recording off · live values may still show, but nothing is scanned or saved line](docs/screenshots/2026-12-05-22-settings-sensors-off.png) |
 
 | Prepare route offline | Preparing in the background | Offline pack manager |
 | --- | --- | --- |
@@ -542,8 +551,10 @@ fix pipeline and asserts arrival with turn announcements.
   packs (delete one or all, total vs cap, expired flags) and clear all route
   preview caches; set the offline theme default, storage cap and pack expiry;
   the **Sensors** tab sets one shared HR/cadence/power recording interval
-  (1/2/5/10 s, default 2 s, Same as GPS or Don't scan/save) and shows heart-rate
-  and cadence/power status
+  (1/2/5/10 s, default 2 s, Same as GPS or Don't scan/save), shows the current
+  recording mode and makes it explicit that **Don't scan/save** still allows
+  already-connected sensors to show live values but writes nothing, and shows
+  heart-rate and cadence/power status
   (permission, Bluetooth, saved/auto-reconnect, connecting, connected or error)
   with scan, connect-saved and explicit disconnect; manage your saved routes; start a
   **ghost ride**; and reach the app-version/about section plus

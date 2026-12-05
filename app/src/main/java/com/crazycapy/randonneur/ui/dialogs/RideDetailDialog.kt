@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,8 +28,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.crazycapy.randonneur.state.RideChartData
 import com.crazycapy.randonneur.state.RideHistory
+import com.crazycapy.randonneur.state.SensorRecordCopy
 import com.crazycapy.randonneur.voice.Phrases
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -37,14 +42,16 @@ internal fun RideDetailDialog(
     ride: RideHistory.SavedRide,
     onClose: () -> Unit,
 ) {
-    val series = remember(ride.id) { RideHistory.loadSeries(context, ride.id) }
-    val sensorSamples = remember(ride.id) { RideHistory.loadSensorSeries(context, ride.id) }
-    val sidecarHr = sensorSamples.mapNotNull { p -> p.hr?.let { p.timeMs to it } }
-    val hrPoints = sidecarHr.ifEmpty {
-        series.mapNotNull { p -> p.hr?.let { p.tMs to it } }
+    var detail by remember(ride.id) { mutableStateOf<RideChartData.RideDetailData?>(null) }
+    LaunchedEffect(ride.id) {
+        detail = withContext(Dispatchers.IO) { RideHistory.loadChartData(context, ride.id) }
     }
+    val series = detail?.series.orEmpty()
+    val hrPoints = detail?.hrPoints.orEmpty()
     val hrValues = hrPoints.map { it.second }
-    val sensorNote = if (sensorSamples.isNotEmpty()) " · ${sensorSamples.size} sensor samples" else ""
+    val sensorLine = detail?.let {
+        SensorRecordCopy.rideLine(ride.provenance(), it.sensor.hasSidecar, it.sensor.sampleCount)
+    }
     var showHr by remember { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onClose,
@@ -56,11 +63,13 @@ internal fun RideDetailDialog(
                         "paused ${fmt((ride.totalSec - ride.durationSec).coerceAtLeast(0))} · ${"%.1f".format(ride.avgKmh)} km/h avg · " +
                         "${"%.1f".format(ride.maxKmh)} max\n" +
                         "↑${ride.ascentM.roundToInt()} m · ↓${ride.descentM.roundToInt()} m" +
-                        sensorNote +
+                        (sensorLine?.let { " · $it" } ?: "") +
                         (hrValues.maxOrNull()?.let { " · HR up to $it bpm" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                if (series.size >= 2) {
+                if (detail == null) {
+                    Text("Loading ride samples…", style = MaterialTheme.typography.bodySmall)
+                } else if (series.size >= 2) {
                     if (hrValues.isNotEmpty()) {
                         TextButton(onClick = { showHr = !showHr }) {
                             Text(if (showHr) "Hide HR" else "Show HR")
@@ -124,7 +133,9 @@ internal fun RideDetailDialog(
                 } else {
                     Text("No track samples in this file.", style = MaterialTheme.typography.bodySmall)
                 }
-                CorosRideBlock(context = context, ride = ride, loadedSeries = series)
+                detail?.let { loaded ->
+                    CorosRideBlock(context = context, ride = ride, loadedSeries = loaded.series)
+                }
             }
         },
         confirmButton = {},

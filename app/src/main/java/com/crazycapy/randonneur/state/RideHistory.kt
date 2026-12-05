@@ -64,6 +64,8 @@ object RideHistory {
     private fun enrichmentFile(context: Context, id: String) =
         File(dir(context), "$id.coros.json")
 
+    private val sensorBuffer = SidecarBuffer()
+
     fun list(context: Context): List<SavedRide> = runCatching {
         val f = indexFile(context)
         if (!f.exists()) emptyList()
@@ -110,13 +112,27 @@ object RideHistory {
         val name = defaultName(startedAtMs)
         val ride = SavedRide("ride-$startedAtMs", name, startedAtMs, durationSec, distanceM, avg, maxKmh)
         atomicWrite(metaFile(context), ride.toLine() + "\n")
+        flushSensors(context)
     }
 
+    @Synchronized
     fun appendSensorSample(context: Context, sample: SensorRecording.SensorSample) {
-        runCatching { sensorLogFile(context).appendText(sample.encodeLine() + "\n") }
+        sensorBuffer.append(sample.encodeLine(), System.currentTimeMillis())
+        if (sensorBuffer.shouldFlush(System.currentTimeMillis())) flushSensorsLocked(context)
+    }
+
+    @Synchronized
+    fun flushSensors(context: Context) {
+        flushSensorsLocked(context)
+    }
+
+    private fun flushSensorsLocked(context: Context) {
+        if (sensorBuffer.isEmpty) return
+        runCatching { sensorLogFile(context).appendText(sensorBuffer.drain()) }
     }
 
     fun abort(context: Context) {
+        sensorBuffer.clear()
         runCatching { logFile(context).delete() }
         runCatching { metaFile(context).delete() }
         runCatching { sensorLogFile(context).delete() }
@@ -201,6 +217,7 @@ object RideHistory {
     }
 
     private fun finalizeSensors(context: Context, id: String) {
+        flushSensors(context)
         val log = sensorLogFile(context)
         if (!log.exists()) return
         val samples = runCatching { SensorRecording.decode(log.readText()) }.getOrDefault(emptyList())
@@ -220,52 +237,38 @@ object RideHistory {
         return finalizeRide(context, 0L, 0L, 0.0, 0.0, 0L)
     }
 
-    data class SeriesPoint(
-        val tMs: Long,
-        val lat: Double,
-        val lon: Double,
-        val eleM: Double?,
-        val hr: Int?,
-        val speedKmh: Double,
-        val cadence: Int? = null,
-        val powerWatts: Int? = null,
-    )
-
-    /** Parse a saved ride's GPX into a time/elevation/HR/speed series for charts. */
-    fun loadSeries(context: Context, id: String): List<SeriesPoint> = runCatching {
+    /** Parse a saved ride's GPX into a time/elevation/HR/speed series for export. */
+    fun loadSeries(context: Context, id: String): List<RideChartData.SeriesPoint> = runCatching {
         val f = rideFile(context, id)
         if (!f.exists()) return emptyList()
-        val text = f.readText()
-        val out = ArrayList<SeriesPoint>()
-        var prevLat: Double? = null
-        var prevLon: Double? = null
-        var prevT: Long? = null
-        for (m in trkptRegex.findAll(text)) {
-            val lat = m.groupValues[1].toDoubleOrNull() ?: continue
-            val lon = m.groupValues[2].toDoubleOrNull() ?: continue
-            val body = m.groupValues[3]
-            val ele = eleRegex.find(body)?.groupValues?.get(1)?.toDoubleOrNull()
-            val t = timeRegex.find(body)?.groupValues?.get(1)
-                ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
-                ?: continue
-            val hr = hrRegex.find(body)?.groupValues?.get(1)?.toIntOrNull()
-            val cadence = cadenceRegex.find(body)?.groupValues?.get(1)?.toIntOrNull()
-            val power = powerRegex.find(body)?.groupValues?.get(1)?.toIntOrNull()
-            var speed = 0.0
-            if (prevLat != null && prevLon != null && prevT != null && t > prevT!!) {
-                speed = Geo.distanceMeters(prevLat!!, prevLon!!, lat, lon) / ((t - prevT!!) / 1000.0) * 3.6
-            }
-            out.add(SeriesPoint(t, lat, lon, ele, hr, speed.coerceIn(0.0, 120.0), cadence, power))
-            prevLat = lat; prevLon = lon; prevT = t
-        }
-        out
+        f.bufferedReader().useLines { RideChartData.parseGpx(it) }
     }.getOrDefault(emptyList())
 
-    fun loadSensorSeries(context: Context, id: String): List<SensorRecording.SensorSample> = runCatching {
+    /**
+     * Streaming ride-detail load: GPX series plus a bounded sensor summary.
+     * Call from Dispatchers.IO; old rides without a sidecar simply report none.
+     */
+    fun loadChartData(context: Context, id: String): RideChartData.RideDetailData = runCatching {
+        val seriesFile = rideFile(context, id)
+        val series = if (seriesFile.exists()) {
+            seriesFile.bufferedReader().useLines { RideChartData.parseGpx(it) }
+        } else {
+            emptyList()
+        }
+        RideChartData.build(series, loadSensorSummary(context, id))
+    }.getOrDefault(
+        RideChartData.RideDetailData(
+            emptyList(),
+            RideChartData.SensorSummary(0, false, emptyList()),
+            emptyList(),
+        ),
+    )
+
+    fun loadSensorSummary(context: Context, id: String): RideChartData.SensorSummary = runCatching {
         val f = sensorFile(context, id)
-        if (!f.exists()) return emptyList()
-        SensorRecording.decode(f.readText())
-    }.getOrDefault(emptyList())
+        if (!f.exists()) return RideChartData.SensorSummary(0, false, emptyList())
+        f.bufferedReader().useLines { RideChartData.parseSensors(it) }
+    }.getOrDefault(RideChartData.SensorSummary(0, false, emptyList()))
 
     fun exportTcx(context: Context, id: String): File? = runCatching {
         val ride = list(context).firstOrNull { it.id == id } ?: return null
@@ -411,14 +414,6 @@ object RideHistory {
             powerWatts = p.getOrNull(6)?.toIntOrNull(),
         )
     }
-
-    private val trkptRegex =
-        Regex("<trkpt[^>]*lat=\"([^\"]+)\"[^>]*lon=\"([^\"]+)\"[^>]*>(.*?)</trkpt>", RegexOption.DOT_MATCHES_ALL)
-    private val eleRegex = Regex("<ele>([-0-9.]+)</ele>")
-    private val timeRegex = Regex("<time>([^<]+)</time>")
-    private val hrRegex = Regex("<gpxtpx:hr>(\\d+)</gpxtpx:hr>")
-    private val cadenceRegex = Regex("<gpxtpx:cad>(\\d+)</gpxtpx:cad>")
-    private val powerRegex = Regex("<gpxtpx:power>(\\d+)</gpxtpx:power>")
 
     private fun atomicWrite(target: File, text: String) {
         val tmp = File(target.parentFile, target.name + ".tmp")
