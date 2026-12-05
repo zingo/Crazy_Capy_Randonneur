@@ -106,7 +106,7 @@ CrazyCapyRandonneur/
 
 - **Release:** `v0.2.0` (2026-10-11) — see the README [Releases](README.md#releases)
   section. `versionName = "0.2.0"`, `minSdk = 33` (Android 13+).
-- **M1–M4 done & verified**, M5 polish largely shipped. 355 unit tests +
+- **M1–M4 done & verified**, M5 polish largely shipped. 370 unit tests +
   instrumented ghost-ride/sensor-settings tests pass on Capy15 (Android 15 AVD)
   via `./gradlew :app:connectedDebugAndroidTest`.
 - Shipped: TrainingHud → compact 3×2 top-left HUD (speed | covered | elapsed /
@@ -323,7 +323,16 @@ CrazyCapyRandonneur/
   shows the sensor sample count. Rides recorded before the sidecar still open
   normally (empty sensor series). Legacy per-channel interval keys migrate to the
   shared mode on load. The same pass fixed ride-point timestamps, which previously
-  used elapsed-realtime and produced 1970 GPX times.
+  used elapsed-realtime and produced 1970 GPX times. Long-ride follow-up: sidecar
+  rows are batched and flushed by the existing tick/checkpoint, ride detail loads
+  GPX/sidecar series off the UI thread with streaming parsers and a bounded chart
+  series, and summary/detail state the sidecar count, GPX-only fallback or
+  **Sensors not recorded**.
+- **Breadcrumb density + sensor clarity**: the ridden line and saved track sample
+  every 20 m by default, with a persisted 10 m option in Settings → Ride for
+  more detail (noted as costing more battery). The Sensors tab shows the current
+  recording mode and spells out that Don't scan/save still allows live values
+  but scans and saves nothing.
 - **Battery/power regression pass**: reconnect retries are now gated by the pure
   `SensorAutoConnectPolicy.retryAllowed` (foreground app or active ride, plus
   Bluetooth on and permission granted), so backgrounded non-riding sessions and

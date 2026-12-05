@@ -75,6 +75,7 @@ import com.crazycapy.randonneur.coros.CorosController
 import com.crazycapy.randonneur.state.RideHistory
 import com.crazycapy.randonneur.state.RidePoint
 import com.crazycapy.randonneur.state.RouteStore
+import com.crazycapy.randonneur.state.BreadcrumbSampling
 import com.crazycapy.randonneur.state.SensorRecording
 import com.crazycapy.randonneur.voice.BeepPlanner
 import com.crazycapy.randonneur.voice.BeepSignal
@@ -525,7 +526,11 @@ class NavigationService : Service() {
             } else if (plausible) {
                 RideStore.riddenM += moved
                 val last = pts.last()
-                if (Geo.distanceMeters(last.lat, last.lon, lat, lon) >= TRACE_POINT_M) {
+                if (BreadcrumbSampling.shouldRecord(
+                        Geo.distanceMeters(last.lat, last.lon, lat, lon),
+                        RideStore.breadcrumbStepM,
+                    )
+                ) {
                     RideStore.riddenPoints = pts + RidePoint(
                         lat, lon, wallNowMs, eleM, hr, cadence, power,
                     )
@@ -1285,7 +1290,6 @@ class NavigationService : Service() {
 
     companion object {
         private const val TRACE_MIN_STEP_M = 2.0
-        private const val TRACE_POINT_M = 20.0
         private const val CHECKPOINT_MS = 300_000L
         private const val AUTO_STOP_KMH = 2.0
         private const val AUTO_RESUME_KMH = 5.0

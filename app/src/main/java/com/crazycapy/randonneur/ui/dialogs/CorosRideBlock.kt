@@ -31,18 +31,21 @@ import com.crazycapy.randonneur.coros.CorosLap
 import com.crazycapy.randonneur.coros.CorosMerge
 import com.crazycapy.randonneur.coros.CorosProvenancePlanner
 import com.crazycapy.randonneur.coros.CorosSyncPolicy
+import com.crazycapy.randonneur.state.RideChartData
 import com.crazycapy.randonneur.state.RideHistory
 import com.crazycapy.randonneur.voice.Phrases
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
 internal fun CorosRideBlock(
     context: Context,
     ride: RideHistory.SavedRide,
-    loadedSeries: List<RideHistory.SeriesPoint>? = null,
+    loadedSeries: List<RideChartData.SeriesPoint>? = null,
 ) {
     var enrichment by remember(ride.id) {
         mutableStateOf(RideHistory.loadEnrichment(context, ride.id))
@@ -50,10 +53,17 @@ internal fun CorosRideBlock(
     val sync = CorosController.rideSyncStates[ride.id]
     val connected = CorosController.isConnected()
     LaunchedEffect(sync?.completedAtMs) {
-        enrichment = RideHistory.loadEnrichment(context, ride.id)
+        enrichment = withContext(Dispatchers.IO) { RideHistory.loadEnrichment(context, ride.id) }
     }
-    val storedSeries = remember(ride.id) { RideHistory.loadSeries(context, ride.id) }
-    val series = loadedSeries ?: storedSeries
+    var storedSeries by remember(ride.id) {
+        mutableStateOf<List<RideChartData.SeriesPoint>?>(null)
+    }
+    LaunchedEffect(ride.id, loadedSeries) {
+        storedSeries = loadedSeries ?: withContext(Dispatchers.IO) {
+            RideHistory.loadSeries(context, ride.id)
+        }
+    }
+    val series = loadedSeries ?: storedSeries.orEmpty()
     val appHr = remember(series) { series.mapNotNull { it.hr } }
     val appCadence = remember(series) { series.mapNotNull { it.cadence } }
     val appPower = remember(series) { series.mapNotNull { it.powerWatts } }
