@@ -88,7 +88,7 @@ internal fun TurnPreview(modifier: Modifier = Modifier) {
     val trackHash = remember(RideStore.track) { RideStore.track?.let { TrackHash.of(it) } }
     val turnIdx = RideStore.nextTurnIndex
     val cached = remember { mutableStateOf<CachedTurnData?>(null) }
-    LaunchedEffect(routeId, trackHash, darkMap, turnIdx, pts) {
+    LaunchedEffect(routeId, trackHash, darkMap, turnIdx) {
         if (routeId != null && turnIdx != null) {
             val ct = RouteCache.loadTurn(context, routeId, darkMap, turnIdx, trackHash)
             if (ct != null) {
@@ -110,12 +110,14 @@ internal fun TurnPreview(modifier: Modifier = Modifier) {
         val wPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
         val hPx = with(density) { maxHeight.toPx() }.toInt().coerceAtLeast(1)
 
-        LaunchedEffect(pts, darkMap, wPx, hPx) {
+        val hasRouteAhead = pts.size >= 2
+        val cacheReady = cached.value != null
+        LaunchedEffect(routeId, trackHash, darkMap, turnIdx, wPx, hPx, hasRouteAhead, cacheReady) {
             snapshotterRef?.cancel()
             snapshotterRef = null
             snapshot = null
-            if (cached.value != null) return@LaunchedEffect
-            if (pts.size < 2) return@LaunchedEffect
+            if (cacheReady) return@LaunchedEffect
+            if (!hasRouteAhead) return@LaunchedEffect
             Log.d("TurnPreview", "live fallback — no cached image")
             val builder = LatLngBounds.Builder()
             pts.forEach { builder.include(LatLng(it.first, it.second)) }
