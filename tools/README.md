@@ -107,6 +107,19 @@ tools/ghost-power-run.sh --label custom -d 900 --screen-percent 25 --light
 tools/ghost-power-run.sh --label x --preset ultra --dry-run  # preview, no run
 ```
 
+Each run now **cold-starts the app** (`am force-stop` before launch) so persisted
+settings are actually loaded, and records the loaded GPS interval, radar/sensor
+settings and preview-cache file count in the run metadata. The meter is waited
+for and recorder startup retried up to 3 times if USB enumeration is briefly
+missing.
+
+The raw summary at the end includes warm-up; use the **trimmed report** printed
+under `=== trimmed report ===` (warm-up excluded, with measured screen-on % and
+flags) for comparisons. The script also prints measured screen-on and warns if it
+differs from the target by >2 points, or if the battery ended at 100%/USB-full
+(charge-limited). Compare only runs with matching actual duty and non-`charge`
+flags.
+
 Key flags: `--preset`, `--duration`, `--screen-percent`, `--screen-period`,
 `--start-km`, `--brightness`, `--volume`, `--chunk`, `--time-scale`, `--speed`,
 `--reverse`, `--light`, `--gps`, `--experiment NAME`, `--device SERIAL`, `--pin`,

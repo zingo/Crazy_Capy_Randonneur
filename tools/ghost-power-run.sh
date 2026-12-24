@@ -409,6 +409,17 @@ echo "Device:  brightness=${BRIGHTNESS_NOW:-?} battery=${BATTERY_NOW:-?}%"
 echo "Model:   $DEVICE_LABEL"
 echo "Volume:  media ${VOLUME_NOW}"
 
+read_app_setting() {
+    adbd shell run-as "$PKG" cat files/routes/settings.txt 2>/dev/null | tr -d '\r' | awk -F= -v k="$1" '$1==k{print $2; exit}'
+}
+GPS_INTERVAL="$(read_app_setting gpsIntervalSec)"; GPS_INTERVAL="${GPS_INTERVAL:-?}"
+RADAR_SIM="$(read_app_setting radarSim)"; RADAR_SIM="${RADAR_SIM:-?}"
+RADAR_INTEGRATION="$(read_app_setting radarIntegration)"; RADAR_INTEGRATION="${RADAR_INTEGRATION:-?}"
+SENSOR_MODE="$(read_app_setting sensorRecordMode)"; SENSOR_MODE="${SENSOR_MODE:-?}"
+PREVIEW_CACHE_FILES="$(adbd shell run-as "$PKG" find files/cache/routecache -type f 2>/dev/null | wc -l | tr -d ' \r')"
+PREVIEW_CACHE_FILES="${PREVIEW_CACHE_FILES:-?}"
+echo "App:     cold-start, gps=${GPS_INTERVAL}s radarSim=$RADAR_SIM radarIntegration=$RADAR_INTEGRATION sensorMode=$SENSOR_MODE previewCacheFiles=$PREVIEW_CACHE_FILES"
+
 if [ "$DRY_RUN" = true ]; then
     echo "(dry run — nothing executed)"
     if [ "$STATE_CREATED" = true ]; then
@@ -452,9 +463,12 @@ trap cleanup EXIT
 # 1. Push the route somewhere the app can read.
 adbd push "$ROUTE" "$REMOTE_ROUTE" >/dev/null
 
-# 2. Wake the device and bring the app to the foreground. The activity must be
+# 2. Cold-start the app so settings changed on disk are actually loaded, then
+#    wake the device and bring the app to the foreground. The activity must be
 #    visible when we start the ride: that is the FGS "activity starter"
 #    exemption, and without it Android 12+ blocks the background FGS start.
+adbd shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 1
 bring_to_front
 sleep 2
 
@@ -494,6 +508,12 @@ if [ "$ALLOW_CHARGING" != true ]; then
 fi
 
 # 3. Start the power recording in the background (runs until we SIGTERM it).
+# Wait briefly for the meter to enumerate (USB CDC ACM device).
+for _ in $(seq 1 20); do
+    compgen -G '/dev/ttyACM*' >/dev/null && break
+    sleep 1
+done
+compgen -G '/dev/ttyACM*' >/dev/null || die "power meter not found (/dev/ttyACM*); reconnect the meter and retry"
 # A sidecar log of the real display state rides alongside it (screen-state.sh),
 # so the report's on % reflects what the screen actually did rather than a fixed
 # power threshold — needed because screen-on draw can sit right at that
@@ -501,28 +521,45 @@ fi
 REC_T0="$(date +%s)"
 RUN_TS="$(date +%Y-%m-%d-%H%M%S)"
 SCREEN_LOG="${RUN_TS}-${LABEL}_screen.csv"
-python3 "$SCRIPT_DIR/avhzy-monitor.py" record \
-    --label "$LABEL" ${NOTE:+--note "$NOTE"} \
-    --meta "screen_log=$SCREEN_LOG" \
-    --meta "preset=${PRESET:-custom}" --meta "duration_s=$DURATION" \
-    --meta "warmup_s=$WARMUP" \
-    --meta "screen_percent=$SCREEN_PERCENT" --meta "screen_period=$SCREEN_PERIOD" \
-    --meta "speed_kmh=$SPEED" --meta "time_scale=$TIME_SCALE" \
-    --meta "start_km=$START_KM" --meta "dark_map=$DARK_MAP" \
-    --meta "brightness=${BRIGHTNESS_NOW:-?}" --meta "battery=${BATTERY_NOW:-?}" \
-    --meta "battery_status=${BATTERY_STATUS:-?}" \
-    --meta "volume=$VOLUME_NOW" \
-    --meta "device=$DEVICE_LABEL" \
-    --meta "app_version=$APP_TAG" \
-    --meta "app_git=${APP_GIT:-}" \
-    --meta "app_describe=${APP_DESCRIBE:-}" \
-    --meta "route=$(basename "$ROUTE")" \
-    --meta "experiment=$EXPERIMENT" \
-    --meta "recharge_check=$RECHARGE_CHECK" \
-    --warmup "$WARMUP" --chunk "$CHUNK" --out "$OUT" --quiet > "$TMP_LOG" 2>&1 &
-REC_PID=$!
-sleep 1
-kill -0 "$REC_PID" 2>/dev/null || { cat "$TMP_LOG"; die "power meter recorder exited early"; }
+start_recorder() {
+    python3 "$SCRIPT_DIR/avhzy-monitor.py" record \
+        --label "$LABEL" ${NOTE:+--note "$NOTE"} \
+        --meta "screen_log=$SCREEN_LOG" \
+        --meta "preset=${PRESET:-custom}" --meta "duration_s=$DURATION" \
+        --meta "warmup_s=$WARMUP" \
+        --meta "screen_percent=$SCREEN_PERCENT" --meta "screen_period=$SCREEN_PERIOD" \
+        --meta "speed_kmh=$SPEED" --meta "time_scale=$TIME_SCALE" \
+        --meta "start_km=$START_KM" --meta "dark_map=$DARK_MAP" \
+        --meta "brightness=${BRIGHTNESS_NOW:-?}" --meta "battery=${BATTERY_NOW:-?}" \
+        --meta "battery_status=${BATTERY_STATUS:-?}" \
+        --meta "volume=$VOLUME_NOW" \
+        --meta "device=$DEVICE_LABEL" \
+        --meta "app_version=$APP_TAG" \
+        --meta "app_git=${APP_GIT:-}" \
+        --meta "app_describe=${APP_DESCRIBE:-}" \
+        --meta "route=$(basename "$ROUTE")" \
+        --meta "gps_interval_s=$GPS_INTERVAL" --meta "radar_sim=$RADAR_SIM" \
+        --meta "radar_integration=$RADAR_INTEGRATION" --meta "sensor_record_mode=$SENSOR_MODE" \
+        --meta "preview_cache_files=$PREVIEW_CACHE_FILES" --meta "cold_start=true" \
+        --meta "experiment=$EXPERIMENT" \
+        --meta "recharge_check=$RECHARGE_CHECK" \
+        --warmup "$WARMUP" --chunk "$CHUNK" --out "$OUT" --quiet > "$TMP_LOG" 2>&1 &
+    REC_PID=$!
+}
+REC_PID=""
+for _attempt in 1 2 3; do
+    : > "$TMP_LOG"
+    start_recorder
+    sleep 2
+    kill -0 "$REC_PID" 2>/dev/null && break
+    wait "$REC_PID" 2>/dev/null || true
+    REC_PID=""
+    [ "$_attempt" -lt 3 ] && sleep 3
+done
+if [ -z "$REC_PID" ]; then
+    cat "$TMP_LOG"
+    die "power meter recorder exited early; check/reconnect the meter"
+fi
 
 SCREEN_PID=""
 "$SCRIPT_DIR/screen-state.sh" -s "$DEVICE" -o "$OUT/$SCREEN_LOG" --hz 1 >/dev/null 2>&1 &
@@ -621,6 +658,13 @@ sleep 1
 adbd shell am broadcast -a "$A_STOP" -n "$RECEIVER" >/dev/null
 RIDE_STARTED=false
 screen_on
+if [ -n "$SCREEN_PID" ] && kill -0 "$SCREEN_PID" 2>/dev/null; then
+    kill -TERM "$SCREEN_PID" 2>/dev/null || true
+    wait "$SCREEN_PID" 2>/dev/null || true
+    SCREEN_PID=""
+fi
+SCREEN_DUTY_PCT="$(awk -F, '$1 ~ /^[0-9]+$/ {n++; on+=$2} END{if(n) printf "%.1f", on*100/n; else printf "?"}' "$OUT/$SCREEN_LOG" 2>/dev/null)"
+echo "Screen-on measured: ${SCREEN_DUTY_PCT}% (target ${SCREEN_PERCENT}%)"
 
 # --recharge-check (option 1): after the measured window, stop the app and keep
 # the meter running until the battery is back to its start level; the total
@@ -640,6 +684,21 @@ fi
 # 7. Show the run summary and (optionally) compare all runs.
 cat "$TMP_LOG"
 rm -f "$TMP_LOG"
+
+NEW_CSV="$(ls -t "$OUT"/*.csv 2>/dev/null | grep -v '_screen\.csv$' | head -1)"
+if [ -n "$NEW_CSV" ]; then
+    echo
+    echo "=== trimmed report (warm-up excluded; use this for comparisons) ==="
+    python3 "$SCRIPT_DIR/avhzy-monitor.py" report "$NEW_CSV"
+fi
+if [ "$SCREEN_DUTY_PCT" != "?" ] && [ -n "$SCREEN_DUTY_PCT" ]; then
+    if awk -v d="$SCREEN_DUTY_PCT" -v t="$SCREEN_PERCENT" 'BEGIN{d=d-t; if(d<0)d=-d; exit !(d>2)}'; then
+        echo "WARNING: measured screen-on ${SCREEN_DUTY_PCT}% differs from target ${SCREEN_PERCENT}% by >2 points — compare at actual on%." >&2
+    fi
+fi
+if [ "${BATTERY_END_STATUS:-}" = "2" ] || { [ "${BATTERY_END:-}" = "100" ] && [ "${BATTERY_END_STATUS:-}" = "5" ]; }; then
+    echo "WARNING: battery ended ${BATTERY_END:-?}% status=${BATTERY_END_STATUS:-?} (full/USB-powered) — results may be charge-limited; check flags in the report." >&2
+fi
 
 # For 15%-screen runs, also break the run into the standard preset windows, so a
 # single long run yields the nano/small/medium/long numbers too.
